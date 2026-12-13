@@ -1,4 +1,28 @@
-@model MotoMobiNardo.Models.Customer
+@model MotoMobiNardo.Models.Client
 @{ ViewData["Title"] = "Modifier le client"; ViewData["PageHeading"] = "Modifier le client"; }
-<p class="page-intro">Mettez à jour les coordonnées de @Model.FullName.</p><section class="panel form-panel"><form asp-action="Edit" asp-route-id="@Model.Id" method="post"><input asp-for="Id" type="hidden" /><partial name="_Form" model="Model" /><div class="form-actions"><a asp-action="Index" class="btn btn-light">Annuler</a><button class="btn btn-primary" type="submit">Enregistrer les modifications <span>→</span></button></div></form></section>
+<p class="page-intro">Mettez à jour les coordonnées de @Model.FullName.</p><section class="panel form-panel"><form asp-action="Edit" asp-route-id="@Model.Id" method="post"><input asp-for="Id" type="hidden" /><input asp-for="Revision" type="hidden" /><partial name="_Form" model="Model" /><div class="form-actions"><a asp-action="Index" class="btn btn-light">Annuler</a><button class="btn btn-primary" type="submit">Enregistrer les modifications <span>→</span></button></div></form></section>
+<section class="panel form-panel mt-3">
+    @if (Model.Account is { } account)
+    {
+        <h2>Compte client</h2><p>@account.Email · @(account.IsActive ? "Actif" : "Suspendu")</p>
+        <p class="page-intro">Inscrit le @account.RegisteredAtUtc.ToString("dd/MM/yyyy")</p>
+        <form asp-action="SetAccountActive" asp-route-id="@Model.Id" method="post">
+            <input type="hidden" name="active" value="@((!account.IsActive).ToString().ToLowerInvariant())" />
+            <button type="submit" class="btn btn-light">@(account.IsActive ? "Suspendre le compte" : "Réactiver le compte")</button>
+        </form>
+    }
+    else
+    {
+        <h2>Rattacher l’historique à un compte</h2>
+        <p class="page-intro">Vérifiez en personne l’identité du client et ses justificatifs d’achat ou de demande. Remettez le code en main propre. Il est valable 24 heures et utilisable une fois.</p>
+        @if (ViewBag.HistoryCode is string code)
+        {
+            <div class="alert alert-success" role="status"><strong>Code de rattachement</strong><br /><code class="history-code">@code</code></div>
+        }
+        <form asp-action="IssueHistoryCode" asp-route-id="@Model.Id" method="post">
+            <label class="remember-row"><input type="checkbox" name="identityVerified" value="true" required /> J’ai vérifié l’identité et les justificatifs du client.</label>
+            <button type="submit" class="btn btn-light">Générer un code à usage unique</button>
+        </form>
+    }
+</section>
 @section Scripts { <partial name="_ValidationScriptsPartial" /> }

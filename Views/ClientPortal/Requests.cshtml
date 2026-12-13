@@ -1,0 +1,24 @@
+@model IReadOnlyList<ClientInquiryRow>
+@{ ViewData["Title"] = "Mes demandes"; }
+@if (Model.Count == 0)
+{
+    <section class="panel empty-state"><h2>Aucune demande envoyée</h2><p>Vous pouvez demander un conseil général ou des renseignements sur une moto.</p>
+        <a class="btn btn-primary" asp-controller="Showroom" asp-action="Index" asp-fragment="contact-form">Écrire à la concession</a>
+    </section>
+}
+else
+{
+    <section class="panel request-history" aria-label="Historique de vos demandes">
+        @foreach (var request in Model)
+        {
+            <article class="request-row">
+                <div>
+                    <small><time datetime="@request.CreatedAtUtc.ToString("O")">@request.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy")</time> · @(request.Motorcycle ?? "Demande générale")</small>
+                    <h2>@request.Type</h2>
+                    @if (!string.IsNullOrWhiteSpace(request.Message)) { <p>@request.Message</p> }
+                </div>
+                <span class="stock-pill">@request.Status</span>
+            </article>
+        }
+    </section>
+}

@@ -2,25 +2,30 @@ using System.ComponentModel.DataAnnotations;
 
 namespace MotoMobiNardo.Models;
 
-public class Motorcycle
+public class Moto
 {
     public int Id { get; set; }
 
-    [Required, StringLength(60)]
-    [Display(Name = "Marque")]
-    public string Brand { get; set; } = "";
+    [Range(1, int.MaxValue, ErrorMessage = "Sélectionnez un modèle.")]
+    [Display(Name = "Marque et modèle")]
+    public int ModeleMotoId { get; set; }
 
-    [Required, StringLength(80)]
-    [Display(Name = "Modèle")]
-    public string Model { get; set; } = "";
+    public ModeleMoto? Modele { get; set; }
+    public string Brand => Modele?.Marque?.Name ?? "";
+    public string Model => Modele?.Name ?? "";
+    public bool IsArchived { get; set; }
+    public bool IsLegacyUsedLot { get; set; }
+    public Guid Revision { get; set; } = Guid.NewGuid();
 
     [Range(1950, 2100)]
     [Display(Name = "Année")]
     public int Year { get; set; } = DateTime.Today.Year;
 
-    [Range(1, 2500)]
-    [Display(Name = "Cylindrée (cc)")]
-    public int EngineCc { get; set; } = 125;
+    public int EngineCc => Modele?.EngineCc ?? 0;
+
+    [Range(0, 999999)]
+    [Display(Name = "Kilométrage (km)")]
+    public int? MileageKm { get; set; }
 
     [Range(0.01d, 100000000d)]
     [Display(Name = "Prix (DH)")]
@@ -49,6 +54,15 @@ public class Motorcycle
     public string Condition { get; set; } = MotorcycleConditions.Used;
 
     public string FullName => $"{Brand} {Model}";
+    public bool IsAvailable => !IsArchived && Stock > 0;
+
+    public bool TrySell(int quantity)
+    {
+        if (!IsAvailable || quantity <= 0 || quantity > Stock) return false;
+        Stock -= quantity;
+        Revision = Guid.NewGuid();
+        return true;
+    }
 }
 
 public sealed class MotorcyclePhoto

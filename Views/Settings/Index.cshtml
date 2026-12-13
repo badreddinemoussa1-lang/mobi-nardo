@@ -1,5 +1,5 @@
 @model MotoMobiNardo.Models.BusinessProfile
-@{ ViewData["Title"] = "Profil du showroom"; ViewData["PageHeading"] = "Profil du showroom"; }
+@{ ViewData["Title"] = "Coordonnées et facturation"; ViewData["PageHeading"] = "Coordonnées et facturation"; }
 <p class="page-intro">Personnalisez le site et les coordonnées visibles par les clients. Cette installation utilise une base de données séparée pour ce concessionnaire.</p>
 <section class="panel form-panel settings-panel">
     <form asp-action="Index" method="post">
@@ -27,8 +27,14 @@
             <div class="field"><label asp-for="InstagramUrl"></label><input asp-for="InstagramUrl" type="url" /><span asp-validation-for="InstagramUrl"></span></div>
             <div class="field"><label asp-for="TikTokUrl"></label><input asp-for="TikTokUrl" type="url" /><span asp-validation-for="TikTokUrl"></span></div>
             <div class="field"><label asp-for="FacebookUrl"></label><input asp-for="FacebookUrl" type="url" /><span asp-validation-for="FacebookUrl"></span></div>
-            <div class="field"><label asp-for="OfficialWebsiteUrl"></label><input asp-for="OfficialWebsiteUrl" type="url" placeholder="https://…" /><span asp-validation-for="OfficialWebsiteUrl"></span></div>
-            <div class="field"><label asp-for="LiveCatalogUrl"></label><input asp-for="LiveCatalogUrl" type="url" placeholder="https://…" /><span asp-validation-for="LiveCatalogUrl"></span></div>
+        </div>
+        <h2>Informations de facturation</h2>
+        <div class="form-grid">
+            <div class="field"><label asp-for="FiscalIdentifier"></label><input asp-for="FiscalIdentifier" maxlength="80" /><span asp-validation-for="FiscalIdentifier"></span></div>
+            <div class="field"><label asp-for="ProfessionalTaxNumber"></label><input asp-for="ProfessionalTaxNumber" maxlength="80" /><span asp-validation-for="ProfessionalTaxNumber"></span></div>
+            <div class="field"><label asp-for="Ice"></label><input asp-for="Ice" maxlength="80" /><span asp-validation-for="Ice"></span></div>
+            <div class="field"><label asp-for="CommercialRegister"></label><input asp-for="CommercialRegister" maxlength="80" /><span asp-validation-for="CommercialRegister"></span></div>
+            <div class="field"><label asp-for="TaxRegime"></label><input asp-for="TaxRegime" maxlength="80" /><span asp-validation-for="TaxRegime"></span></div>
         </div>
         <p class="info-note">Le numéro WhatsApp doit inclure l’indicatif international (+212). Les horaires, adresse et liens apparaissent sur le site seulement lorsqu’ils sont renseignés.</p>
         <div class="form-actions"><button class="btn btn-primary" type="submit">Enregistrer le profil ↗</button></div>

@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MotoMobiNardo.Data;
@@ -8,26 +10,25 @@ namespace MotoMobiNardo.Controllers;
 
 public class HomeController(MotoMobiDbContext database, IConfiguration configuration) : Controller
 {
+    [AllowAnonymous]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public IActionResult Error() => View(new ErrorViewModel { RequestId = Activity.Current?.Id ?? HttpContext.TraceIdentifier });
+
     public IActionResult Index(int? year, string? brand)
     {
-        var motorcycles = database.Motorcycles.AsNoTracking().ToList();
+        var motorcycles = database.Catalog.AsNoTracking().Where(m => !m.IsArchived).ToList();
         var years = database.Sales.AsNoTracking().Where(s => !s.IsCancelled).Select(s => s.SoldAt.Year).Distinct().ToList();
         var currentYear = DateTime.Today.Year;
         if (!years.Contains(currentYear)) years.Add(currentYear);
         years = years.OrderByDescending(y => y).ToList();
         var selectedYear = year.HasValue && years.Contains(year.Value) ? year.Value : currentYear;
 
-        var salesForYear = (from sale in database.Sales.AsNoTracking()
-                            join motorcycle in database.Motorcycles.AsNoTracking() on sale.MotorcycleId equals motorcycle.Id
-                            join customer in database.Customers.AsNoTracking() on sale.CustomerId equals customer.Id
-                            where !sale.IsCancelled && sale.SoldAt.Year == selectedYear
-                            select new
-                            {
-                                Sale = sale,
-                                Brand = motorcycle.Brand,
-                                Motorcycle = motorcycle.Brand + " " + motorcycle.Model,
-                                Customer = customer.FullName
-                            }).ToList();
+        var salesForYear = database.Sales.AsNoTracking().Where(s => !s.IsCancelled && s.SoldAt.Year == selectedYear).ToList()
+            .Select(sale =>
+            {
+                var invoice = InvoiceSnapshot.Read(sale);
+                return new { Sale = sale, invoice.Brand, invoice.Motorcycle, Customer = invoice.Customer.FullName };
+            }).ToList();
 
         var brands = motorcycles.Select(m => m.Brand)
             .Concat(salesForYear.Select(s => s.Brand))
@@ -96,14 +97,14 @@ public class HomeController(MotoMobiDbContext database, IConfiguration configura
             .Where(s => !s.IsCancelled && s.SoldAt >= weekStart && s.SoldAt < today.AddDays(1))
             .Select(s => new { s.SoldAt, s.UnitPrice, s.Quantity, s.Discount })
             .ToList();
-        var model = new DashboardViewModel
+        var model = new TableauDeBordAdmin
         {
             IsDemo = string.Equals(configuration["MOBI_NARDO_DEMO_MODE"], "true", StringComparison.OrdinalIgnoreCase),
             MotorcycleCount = motorcycles.Count,
             UnitsInStock = motorcycles.Sum(m => m.Stock),
-            CustomerCount = database.Customers.Count(),
-            OpenInquiryCount = database.CustomerInquiries.Count(i => i.Status != CustomerInquiryStatuses.Won && i.Status != CustomerInquiryStatuses.Lost),
-            ReservedInquiryCount = database.CustomerInquiries.Count(i => i.Status == CustomerInquiryStatuses.Reserved),
+            CustomerCount = database.Customers.Count(c => c.MergedIntoClientId == null),
+            OpenInquiryCount = database.CustomerInquiries.Count(i => i.Status != CustomerInquiryStatuses.Converted && i.Status != CustomerInquiryStatuses.Closed),
+            NewInquiryCount = database.CustomerInquiries.Count(i => i.Status == CustomerInquiryStatuses.New),
             TodayRevenue = periodSales.Where(s => s.SoldAt >= today).Sum(s => Math.Max(0m, s.UnitPrice * s.Quantity - s.Discount)),
             ThisWeekRevenue = periodSales.Sum(s => Math.Max(0m, s.UnitPrice * s.Quantity - s.Discount)),
             ThisMonthRevenue = periodSales.Where(s => s.SoldAt >= monthStart).Sum(s => Math.Max(0m, s.UnitPrice * s.Quantity - s.Discount)),

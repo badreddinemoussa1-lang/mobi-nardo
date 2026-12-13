@@ -1,3 +1,8 @@
+using System.Security.Claims;
+using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Authentication;
+using MotoMobiNardo.Models;
+using MotoMobiNardo.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -13,29 +18,17 @@ using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    var messages = options.ModelBindingMessageProvider;
+    messages.SetAttemptedValueIsInvalidAccessor((value, field) => $"La valeur « {value} » est invalide pour {field}.");
+    messages.SetValueMustBeANumberAccessor(field => $"Saisissez un nombre pour {field}.");
+    messages.SetValueMustNotBeNullAccessor(_ => "Ce champ est obligatoire.");
+});
 builder.Services.AddRateLimiter(options =>
 {
-    options.AddPolicy("acquisition-inquiries", context =>
-    {
-        var remoteIp = context.Connection.RemoteIpAddress;
-        var cloudflareIp = context.Request.Headers["CF-Connecting-IP"].ToString();
-        var partitionKey = remoteIp is not null && System.Net.IPAddress.IsLoopback(remoteIp) &&
-                           System.Net.IPAddress.TryParse(cloudflareIp, out var visitorIp)
-            ? visitorIp.ToString()
-            : remoteIp?.ToString() ?? "unknown";
-        return RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey,
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 5,
-                Window = TimeSpan.FromMinutes(10),
-                QueueLimit = 0,
-                AutoReplenishment = true
-            });
-    });
-
-    options.AddPolicy("customer-inquiries", context =>
+    foreach (var policy in new[] { "customer-inquiries", "account-registration" })
+    options.AddPolicy(policy, context =>
     {
         var remoteIp = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         return RateLimitPartition.GetFixedWindowLimiter(
@@ -77,8 +70,9 @@ else
     builder.Services.AddDbContext<MotoMobiDbContext>(options =>
         options.UseSqlite($"Data Source={databasePath};Foreign Keys=True;"));
 }
-builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
+builder.Services.AddIdentity<Utilisateur, IdentityRole>(options =>
 {
+    options.User.RequireUniqueEmail = true;
     options.SignIn.RequireConfirmedAccount = false;
     options.Password.RequiredLength = 12;
     options.Password.RequireUppercase = true;
@@ -89,49 +83,42 @@ builder.Services.AddIdentity<IdentityUser, IdentityRole>(options =>
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(10);
 })
     .AddEntityFrameworkStores<MotoMobiNardo.Data.MotoMobiDbContext>()
+    .AddClaimsPrincipalFactory<AccountPrincipalFactory>()
+    .AddErrorDescriber<FrenchIdentityErrors>()
     .AddDefaultTokenProviders();
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Account/Login";
-    options.AccessDeniedPath = "/Account/Login";
+    options.AccessDeniedPath = "/Account/Denied";
     options.Cookie.HttpOnly = true;
     options.Cookie.SameSite = SameSiteMode.Lax;
     options.Cookie.SecurePolicy = appEnvironmentIsDevelopment(builder.Environment)
         ? CookieSecurePolicy.SameAsRequest : CookieSecurePolicy.Always;
     options.ExpireTimeSpan = TimeSpan.FromHours(8);
     options.SlidingExpiration = true;
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        await SecurityStampValidator.ValidatePrincipalAsync(context);
+        if (context.Principal?.Identity?.IsAuthenticated != true) return;
+        var userManager = context.HttpContext.RequestServices.GetRequiredService<UserManager<Utilisateur>>();
+        var user = await userManager.GetUserAsync(context.Principal);
+        var stampType = context.HttpContext.RequestServices.GetRequiredService<IOptions<IdentityOptions>>()
+            .Value.ClaimsIdentity.SecurityStampClaimType;
+        if (user is { IsActive: true } && user.SecurityStamp == context.Principal.FindFirstValue(stampType) &&
+            context.Principal.IsInRole(user is Administrateur ? AccountRoles.Admin : AccountRoles.Customer))
+            return;
+        context.RejectPrincipal();
+        await context.HttpContext.SignOutAsync(IdentityConstants.ApplicationScheme);
+    };
 });
 builder.Services.AddAuthorization(options =>
-    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build());
+    options.FallbackPolicy = new AuthorizationPolicyBuilder().RequireRole(AccountRoles.Admin).Build());
 
+PdfSharp.Fonts.GlobalFontSettings.FontResolver = new InvoicePdf.FontResolver();
 var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
-{
-    var database = scope.ServiceProvider.GetRequiredService<MotoMobiNardo.Data.MotoMobiDbContext>();
-    database.Database.Migrate();
-    if (!database.BusinessProfiles.Any())
-    {
-        var profile = builder.Configuration.GetSection("BusinessProfile").Get<MotoMobiNardo.Models.BusinessProfile>() ?? new MotoMobiNardo.Models.BusinessProfile();
-        profile.Id = 1;
-        if (demoMode && !profile.Name.Contains("DÉMO", StringComparison.OrdinalIgnoreCase)) profile.Name += " · DÉMO";
-        database.BusinessProfiles.Add(profile);
-        database.SaveChanges();
-    }
-    if (!database.Motorcycles.Any())
-    {
-        var publicInventory = builder.Configuration.GetSection("InitialMotorcycles").Get<List<MotoMobiNardo.Models.Motorcycle>>() ?? [];
-        if (demoMode)
-            publicInventory.AddRange(CreateDemoMotorcycles());
-        if (publicInventory.Count > 0)
-        {
-            database.Motorcycles.AddRange(publicInventory);
-            database.SaveChanges();
-        }
-        if (demoMode)
-            SeedDemoBusinessData(database);
-    }
-}
+    DealershipSeed.Initialize(scope.ServiceProvider.GetRequiredService<MotoMobiDbContext>(), builder.Configuration, demoMode);
 
 // Configure the HTTP request pipeline.
 var forwardedHeaders = new ForwardedHeadersOptions
@@ -167,6 +154,7 @@ app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Showroom}/{action=Index}/{id?}")
     .WithStaticAssets();
+app.MapFallback(() => Results.NotFound()).AllowAnonymous();
 
 
 app.Run();
@@ -195,53 +183,4 @@ static string NormalizePostgresConnectionString(string value)
         MaxPoolSize = 5
     };
     return settings.ConnectionString;
-}
-
-static List<MotoMobiNardo.Models.Motorcycle> CreateDemoMotorcycles() =>
-[
-    new() { Brand = "HONDA", Model = "CB125F", Year = DateTime.Today.Year - 1, EngineCc = 125, Price = 14500, Stock = 3, Category = MotoMobiNardo.Models.MotorcycleCategories.Motorcycle, Condition = MotoMobiNardo.Models.MotorcycleConditions.Used, Description = "DÉMONSTRATION — exemple de fiche; confirmer prix, état et disponibilité." },
-    new() { Brand = "YAMAHA", Model = "NMAX 155", Year = DateTime.Today.Year - 2, EngineCc = 155, Price = 32000, Stock = 2, Category = MotoMobiNardo.Models.MotorcycleCategories.Scooter, Condition = MotoMobiNardo.Models.MotorcycleConditions.Used, Description = "DÉMONSTRATION — exemple de scooter; données fictives." },
-    new() { Brand = "KYMCO", Model = "AGILITY 125", Year = DateTime.Today.Year - 1, EngineCc = 125, Price = 20000, Stock = 3, Category = MotoMobiNardo.Models.MotorcycleCategories.Scooter, Condition = MotoMobiNardo.Models.MotorcycleConditions.New, Description = "DÉMONSTRATION — exemple de fiche; données fictives." },
-    new() { Brand = "SUZUKI", Model = "ADDRESS 110", Year = DateTime.Today.Year - 3, EngineCc = 110, Price = 13500, Stock = 1, Category = MotoMobiNardo.Models.MotorcycleCategories.Scooter, Condition = MotoMobiNardo.Models.MotorcycleConditions.Used, Description = "DÉMONSTRATION — exemple de fiche; données fictives." }
-];
-
-static void SeedDemoBusinessData(MotoMobiNardo.Data.MotoMobiDbContext database)
-{
-    var motorcycles = database.Motorcycles.ToList();
-    var customers = new List<MotoMobiNardo.Models.Customer>
-    {
-        new() { FullName = "DÉMO · Salma Exemple", Phone = "+212600000101", Email = "salma@example.test", Address = "Bouskoura · donnée fictive" },
-        new() { FullName = "DÉMO · Yassine Exemple", Phone = "+212600000102", Email = "yassine@example.test", Address = "Casablanca · donnée fictive" },
-        new() { FullName = "DÉMO · Lina Exemple", Phone = "+212600000103", Email = "lina@example.test", Address = "Bouskoura · donnée fictive" }
-    };
-    database.Customers.AddRange(customers);
-    database.SaveChanges();
-
-    var demoSales = new[]
-    {
-        (Model: "HONDA CB125F", Customer: customers[0], DaysAgo: 72, Channel: MotoMobiNardo.Models.SalesChannels.Showroom),
-        (Model: "KYMCO AGILITY 125", Customer: customers[1], DaysAgo: 38, Channel: MotoMobiNardo.Models.SalesChannels.WhatsApp),
-        (Model: "YAMAHA NMAX 155", Customer: customers[2], DaysAgo: 11, Channel: MotoMobiNardo.Models.SalesChannels.Website)
-    };
-    foreach (var item in demoSales)
-    {
-        var motorcycle = motorcycles.Single(m => m.FullName == item.Model);
-        motorcycle.Stock--;
-        database.Sales.Add(new MotoMobiNardo.Models.Sale
-        {
-            MotorcycleId = motorcycle.Id,
-            CustomerId = item.Customer.Id,
-            Channel = item.Channel,
-            Quantity = 1,
-            UnitPrice = motorcycle.Price,
-            SoldAt = DateTime.Today.AddDays(-item.DaysAgo)
-        });
-    }
-
-    database.CustomerInquiries.AddRange(
-        new MotoMobiNardo.Models.CustomerInquiry { Name = "DÉMO · Amine Prospect", Phone = "+212600000111", Email = "amine@example.test", Type = MotoMobiNardo.Models.CustomerInquiryTypes.Availability, MotorcycleId = motorcycles.Single(m => m.FullName == "HONDA CB125F").Id, Message = "Donnée fictive pour montrer une demande de disponibilité.", Status = MotoMobiNardo.Models.CustomerInquiryStatuses.New },
-        new MotoMobiNardo.Models.CustomerInquiry { Name = "DÉMO · Hajar Prospect", Phone = "+212600000112", Email = "hajar@example.test", Type = MotoMobiNardo.Models.CustomerInquiryTypes.Visit, MotorcycleId = motorcycles.Single(m => m.FullName == "KYMCO AGILITY 125").Id, Message = "Donnée fictive pour montrer l’étape de suivi.", Status = MotoMobiNardo.Models.CustomerInquiryStatuses.Contacted },
-        new MotoMobiNardo.Models.CustomerInquiry { Name = "DÉMO · Karim Prospect", Phone = "+212600000113", Email = "karim@example.test", Type = MotoMobiNardo.Models.CustomerInquiryTypes.Reservation, MotorcycleId = motorcycles.Single(m => m.FullName == "SUZUKI ADDRESS 110").Id, Message = "Demande fictive; aucune réservation réelle n’est créée.", Status = MotoMobiNardo.Models.CustomerInquiryStatuses.Reserved }
-    );
-    database.SaveChanges();
 }

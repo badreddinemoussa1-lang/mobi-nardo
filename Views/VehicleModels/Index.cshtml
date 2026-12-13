@@ -1,0 +1,51 @@
+@model IReadOnlyList<ModeleMoto>
+@{ ViewData["Title"] = "Marques et modèles"; var brands = (IReadOnlyList<Marque>)ViewBag.Brands; }
+<div class="page-toolbar">
+    <p class="page-intro">Définissez les marques et les modèles utilisés par les fiches de stock.</p>
+    <a asp-controller="Motorcycles" asp-action="Index" class="btn btn-light">Retour au stock</a>
+</div>
+<div class="catalog-management">
+    <section class="panel" aria-labelledby="brand-heading">
+        <h2 id="brand-heading">Marques</h2>
+        <form class="catalog-brand-row" asp-action="SaveBrand" method="post">
+            <div class="field"><label for="new-brand">Nouvelle marque</label><input id="new-brand" name="name" required maxlength="60" /></div>
+            <button type="submit" class="btn btn-primary">Ajouter</button>
+        </form>
+        @foreach (var brand in brands)
+        {
+            <div class="catalog-brand-row">
+                <form asp-action="SaveBrand" asp-route-id="@brand.Id" method="post">
+                    <div class="field"><label class="visually-hidden" for="brand-@brand.Id">Nom de la marque @brand.Name</label><input id="brand-@brand.Id" name="name" value="@brand.Name" required maxlength="60" /></div>
+                    <button type="submit" class="btn btn-light">Enregistrer</button>
+                </form>
+                <form asp-action="DeleteBrand" asp-route-id="@brand.Id" method="post" onsubmit="return confirm('Supprimer cette marque ?')"><button class="action-link danger-link" type="submit" aria-label="Supprimer la marque @brand.Name">Supprimer</button></form>
+            </div>
+        }
+    </section>
+    <section class="panel list-panel" aria-labelledby="model-heading">
+        <div class="list-summary"><h2 id="model-heading" class="mb-0">Modèles</h2>
+            @if (brands.Count > 0) { <a asp-action="Edit" class="btn btn-primary">Ajouter un modèle</a> }
+        </div>
+        @if (Model.Count == 0)
+        {
+            <p class="empty-state">Ajoutez une marque, puis créez un modèle.</p>
+        }
+        else
+        {
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Liste des modèles">
+                <table class="table app-table">
+                    <thead><tr><th scope="col">Marque et modèle</th><th scope="col">Cylindrée</th><th scope="col">Actions</th></tr></thead>
+                    <tbody>
+                    @foreach (var item in Model)
+                    {
+                        <tr><td><strong>@item.Marque?.Name @item.Name</strong></td><td>@item.EngineCc cc</td>
+                        <td><a class="action-link" asp-action="Edit" asp-route-id="@item.Id">Modifier</a>
+                            <form asp-action="Delete" asp-route-id="@item.Id" method="post" class="inline-form" onsubmit="return confirm('Supprimer ce modèle ?')"><button class="action-link danger-link" type="submit">Supprimer</button></form>
+                        </td></tr>
+                    }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </section>
+</div>

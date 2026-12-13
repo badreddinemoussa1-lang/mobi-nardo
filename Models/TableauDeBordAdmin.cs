@@ -1,6 +1,6 @@
 namespace MotoMobiNardo.Models;
 
-public class DashboardViewModel
+public class TableauDeBordAdmin
 {
     public bool IsDemo { get; set; }
     public int SelectedYear { get; set; }
@@ -11,7 +11,7 @@ public class DashboardViewModel
     public int UnitsInStock { get; set; }
     public int CustomerCount { get; set; }
     public int OpenInquiryCount { get; set; }
-    public int ReservedInquiryCount { get; set; }
+    public int NewInquiryCount { get; set; }
     public decimal TodayRevenue { get; set; }
     public decimal ThisWeekRevenue { get; set; }
     public decimal ThisMonthRevenue { get; set; }
@@ -26,7 +26,7 @@ public class DashboardViewModel
     public List<DashboardBrandMetric> BrandRevenue { get; set; } = [];
     public List<DashboardChannelMetric> ChannelSales { get; set; } = [];
     public List<DashboardRecentSale> RecentSales { get; set; } = [];
-    public List<Motorcycle> LowStock { get; set; } = [];
+    public List<Moto> LowStock { get; set; } = [];
 }
 
 public class DashboardMonthMetric
@@ -56,7 +56,7 @@ public class DashboardChannelMetric
 
 public class DashboardRecentSale
 {
-    public required Sale Sale { get; init; }
+    public required Vente Sale { get; init; }
     public required string Motorcycle { get; init; }
     public required string Customer { get; init; }
 }

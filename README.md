@@ -1,71 +1,39 @@
 # Moto Mobi Nardo
 
-Édition commerciale pour showroom moto au Maroc · site concessionnaire de démonstration basé à Bouskoura.
-
-## Hébergement public sans PC local
-
-Consultez [DEPLOYMENT.md](DEPLOYMENT.md) pour les instructions Vercel et Azure App Service. Le déploiement Vercel utilise le `Dockerfile.vercel` et une base PostgreSQL gérée; Azure F1 utilise SQLite et les photos dans `/home/data`. Les offres gratuites et les quotas dépendent du fournisseur et n’offrent pas de garantie de disponibilité.
-
-Application web de gestion d’une concession moto, réalisée en ASP.NET Core MVC et .NET 10.
+Application ASP.NET Core MVC (.NET 10) de gestion d’une concession moto à Bouskoura. Le catalogue public, l’espace client et l’administration utilisent la même base de données.
 
 ## Démarrage
 
-Dans le dossier du projet :
+Lancez `dotnet run` depuis le dossier du projet. Ouvrez l’adresse indiquée par .NET.
 
-```powershell
-dotnet run
+- Le catalogue public est disponible à `/`. Les visiteurs peuvent filtrer le stock et envoyer une demande, avec ou sans moto et avec ou sans compte. Les données publiques sont également disponibles via `GET /api/motos` et `GET /api/motos/{id}`.
+- `/Account/Register` crée un compte client. `/Account/Login` ouvre l’espace correspondant au type de compte. Le client retrouve ses favoris, demandes, achats et factures dans **Mon espace**.
+- Pour une nouvelle installation, créez le premier administrateur à `/Account/Setup`. En production, cette page exige la clé configurée par `MOBI_NARDO_BOOTSTRAP_KEY`. Les administrateurs existants conservent leurs identifiants.
+
+## Gestion de la concession
+
+Créez les marques et modèles avec leur cylindrée, puis les fiches de stock avec leur prix, état, année, kilométrage facultatif et photo. Les nouvelles fiches d’occasion représentent un véhicule chacune. Retirer une fiche du catalogue préserve ses ventes. Une vente confirmée réduit le stock dans la même transaction. La facture HTML et le PDF utilisent le prix, le véhicule et les coordonnées de facturation conservés lors de la vente.
+
+Les demandes suivent les étapes **Nouvelle → En cours → Contactée → Convertie ou Clôturée**. Le changement de statut et l’enregistrement d’une vente sont deux actions indépendantes. Les notes de suivi sont réservées à l’administration.
+
+Pour rattacher une demande visiteur, vérifiez son titulaire et associez-la à une fiche sans compte. Après vérification en personne de l’identité et des justificatifs, générez un code dans cette fiche. Le client peut le saisir dans **Mon profil** pour rattacher les demandes et les achats de la fiche à son compte. Le code est valable 24 heures et utilisable une fois. Les rapprochements se font avec ce code, sans correspondance automatique des coordonnées.
+
+Les coordonnées et paramètres fiscaux de la concession se modifient dans **Coordonnées et facturation**. `BusinessProfile` dans `appsettings.json` fournit les valeurs de départ.
+
+## Stockage et mise à niveau
+
+SQLite utilise `App_Data/moto-mobi-nardo.db` ou le répertoire `MOBI_NARDO_DATA_PATH`. La production peut utiliser PostgreSQL via `DATABASE_URL`, `POSTGRES_URL` ou la chaîne de connexion PostgreSQL existante. Les nouvelles photos sont stockées dans la base. Les anciennes photos sur disque restent lues depuis le dossier `uploads` d’origine.
+
+Sauvegardez la base et le dossier des anciennes photos avant la première mise en route de cette version. L’application applique les migrations EF Core au démarrage et crée une sauvegarde `.bak` à côté d’une base SQLite existante avant sa migration. La migration reprend les marques et modèles du catalogue, conserve les anciens statuts de demande et laisse la table des demandes commerciales historiques dans la base, sans page d’accès. Pour les anciennes ventes, le premier démarrage fige les dernières coordonnées et désignations disponibles. Un retour à la version précédente nécessite la restauration de la sauvegarde.
+
+Consultez [DEPLOYMENT.md](DEPLOYMENT.md) pour l’hébergement et le [diagramme de classes](docs/plantuml/02-classes.puml) pour le modèle.
+
+## Vérification locale
+
+Démarrez une instance de démonstration avec une base neuve dans un répertoire nommé `mobi-nardo-demo`. Le script `tools/Start-Demo.ps1` prépare ce mode sous PowerShell. Exécutez ensuite le parcours automatisé avec l’URL de cette instance.
+
+```sh
+python3 tools/Test-Dealership.py http://127.0.0.1:5193
 ```
 
-Au premier lancement, ouvrez `/Account/Setup` pour créer le compte propriétaire, puis utilisez `/Account/Login`. En production, l’installation demande la clé ponctuelle `MOBI_NARDO_BOOTSTRAP_KEY`; elle est fermée après la création du premier compte.
-
-## Vitrine publique
-
-La page d’accueil affiche les motos dont le stock est supérieur à zéro. Les visiteurs peuvent filtrer les annonces, ouvrir WhatsApp ou envoyer une demande structurée pour disponibilité, prix, rappel, visite, financement ou demande de réservation. Leur accord de contact est requis. Les demandes sont limitées en fréquence, protégées contre les soumissions intersites et visibles dans « Prospects web ».
-
-Le profil initial du concessionnaire est Bouskoura. Modifiez le nom, ville, contacts, logo, couleurs, carte, horaires et réseaux depuis **Profil du showroom** dans l’administration. Le numéro WhatsApp doit inclure l’indicatif international (`+212…`). Ajoutez une moto, indiquez sa catégorie et son état, son prix et son stock, puis téléversez une photo autorisée en JPG, PNG ou WebP (4 Mo maximum).
-
-Les références de marché externes sont dans `MarketReferences` du même fichier. Elles restent séparées du stock géré et doivent être vérifiées régulièrement; elles ne représentent pas des motos vendues par la concession.
-
-Les références externes configurées pointent vers des annonces publiées à Casablanca et restent séparées du stock du showroom de Bouskoura. Elles ne sont ni des motos vendues par la concession ni des prix garantis; disponibilité, papiers et prix sont à confirmer auprès des vendeurs. Les photos des annonces restent sur leur site source, faute de licence d’utilisation pour les republier.
-
-## Offres commerciales
-
-La page `/acquisition` présente les forfaits de mise en place proposés : Starter 2 500 DH, Business 3 500 DH et Premium 5 000 DH. Ce sont des montants ponctuels indicatifs configurés dans `ProjectOffer`; les frais de domaine, d’hébergement et la maintenance continue sont séparés. La page décrit les fonctions incluses et les éléments qui restent à développer ou à convenir.
-
-Les demandes concernant les forfaits sont enregistrées dans `AcquisitionInquiries` et visibles aux utilisateurs authentifiés. Les demandes d’acheteurs et les demandes de clients du showroom restent séparées.
-
-## Fonctionnalités
-
-- Tableau de bord : chiffres d’affaires des ventes enregistrées, stock bas, demandes actives et demandes au stade réservé; marge nette non calculée faute de coûts d’achat et de dépenses enregistrés.
-- Catalogue motos : recherche, ajout, modification, catégories moto/scooter, état neuf/occasion, stock et téléversement de photos.
-- CRM léger : formulaire public avec consentement, étapes Nouveau → Contacté → Intéressé → Réservé → Vente conclue/Perdu, notes internes et réponse WhatsApp.
-- Profil entreprise : personnalisation des coordonnées, de l’identité, des couleurs, des horaires, de la carte et des réseaux.
-- Clients : coordonnées et recherche.
-- Ventes : contrôle du stock, remise, référence unique, annulation avec restitution du stock.
-- Facture de vente imprimable ou enregistrable en PDF depuis le navigateur. Vérifier les informations fiscales avec le concessionnaire avant usage comptable.
-- Connexion obligatoire, mot de passe renforcé et verrouillage temporaire après plusieurs tentatives échouées. Un seul compte propriétaire est géré; rôles et comptes employés ne sont pas encore inclus.
-- Stockage SQLite local dans `App_Data/moto-mobi-nardo.db`; les photos sont dans `App_Data/uploads` et ignorées par Git.
-- Schéma de base versionné avec les migrations EF Core (`dotnet ef migrations add NomDeMigration`, puis `dotnet ef database update`).
-
-## Diagrammes pour le rapport
-
-Le dossier `docs` contient les diagrammes de cas d’utilisation, classes, données, séquence, activité, états, composants et déploiement : [docs/diagrammes-uml.md](docs/diagrammes-uml.md).
-
-## Démonstration isolée
-
-Lancez `tools/Start-Demo.ps1`. Le script utilise `App_Data/mobi-nardo-demo`, ajoute le label **DÉMONSTRATION** et crée un petit jeu de données fictives pour la vitrine, le CRM et le tableau de bord. Le code refuse d’activer ce mode si le dossier de données n’est pas précisément celui du démo. Créez un compte propriétaire avec `/Account/Setup`; aucun mot de passe de démonstration partagé n’est livré. N’importez pas de données personnelles dans cette base d’exemple.
-
-## Documentation de livraison
-
-- [Proposition commerciale en français](docs/PROPOSITION-COMMERCIALE-FR.md)
-- [Script de démonstration en cinq minutes](docs/DEMO-5-MIN.md)
-- [Guide utilisateur](docs/GUIDE-CLIENT-FR.md)
-- [Checklist de livraison](docs/CHECKLIST-CLIENT.md)
-- [Rapport de vérification](docs/TEST-REPORT.md)
-
-## Équipe
-
-## Avant une mise en production
-
-Confirmez le stock réel, les prix, les photos autorisées, les coordonnées et l’adresse du showroom. Configurez un hébergement HTTPS, des sauvegardes testées et des alertes. La version actuelle ne contient pas de comptes employés, export Excel, rapprochement des dépenses, bénéfice net, paiement en ligne, notifications marketing, langues arabe/anglaise ni intégration IA externe. Faites valider les données fiscales avant d’utiliser une facture comme document officiel.
-
+Le test crée des données fictives dans la base de démonstration.

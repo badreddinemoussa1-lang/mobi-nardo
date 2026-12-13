@@ -1,0 +1,12 @@
+@model DemandeClient
+@{ ViewData["Title"] = "Rattacher une demande"; }
+<section class="panel form-panel">
+    <h2>Demande de @Model.Name</h2>
+    <p class="page-intro">@Model.Phone · @Model.Type</p>
+    <p>Vérifiez l’identité du client et le lien avec la demande à l’aide d’un justificatif. Choisissez ensuite la fiche dont vous avez vérifié le titulaire.</p>
+    <form asp-action="Attach" asp-route-id="@Model.Id" method="post">
+        <div class="field"><label for="clientId">Fiche client sans compte</label><select id="clientId" name="clientId" asp-items="ViewBag.Customers" required><option value="">Sélectionnez un client</option></select></div>
+        <label class="remember-row"><input type="checkbox" name="identityVerified" value="true" required /> J’ai vérifié l’identité du client et son lien avec cette demande.</label>
+        <div class="form-actions"><a class="btn btn-light" asp-controller="Customers" asp-action="Create" asp-route-inquiryId="@Model.Id">Créer une fiche client</a><button class="btn btn-primary" type="submit">Rattacher la demande</button></div>
+    </form>
+</section>

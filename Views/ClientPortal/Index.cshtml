@@ -1,0 +1,14 @@
+@model TableauDeBordClient
+@{ ViewData["Title"] = "Mon espace"; }
+<section class="dashboard-hero customer-hero">
+    <div class="dashboard-hero-copy">
+        <h2>Bonjour, <em>@Model.Name.</em></h2>
+        <p>Retrouvez vos motos enregistrées, suivez vos demandes et consultez les factures de vos achats.</p>
+        <a class="dashboard-hero-link" asp-controller="Showroom" asp-action="Index" asp-fragment="stock">Explorer le catalogue <span aria-hidden="true">↗</span></a>
+    </div>
+</section>
+<nav class="dashboard-kpis portal-summary" aria-label="Raccourcis de votre espace">
+    <a class="dashboard-kpi" asp-action="Favorites"><span>Mes favoris</span><strong>@Model.Favorites</strong><span>Motos enregistrées</span></a>
+    <a class="dashboard-kpi" asp-action="Requests"><span>Mes demandes</span><strong>@Model.Inquiries</strong><span>Consulter le suivi</span></a>
+    <a class="dashboard-kpi" asp-action="Purchases"><span>Mes achats</span><strong>@Model.Purchases</strong><span>Achats et factures</span></a>
+</nav>

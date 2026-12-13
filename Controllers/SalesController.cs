@@ -1,39 +1,45 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using MotoMobiNardo.Data;
 using MotoMobiNardo.Models;
+using MotoMobiNardo.Services;
 
 namespace MotoMobiNardo.Controllers;
 
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class SalesController(MotoMobiDbContext database, IConfiguration configuration) : Controller
 {
     public IActionResult Index()
     {
         var sales = database.Sales.AsNoTracking().OrderByDescending(s => s.SoldAt).ThenByDescending(s => s.Id).ToList();
-        var motorcycleNames = database.Motorcycles.AsNoTracking().ToDictionary(m => m.Id, m => m.FullName);
-        var customerNames = database.Customers.AsNoTracking().ToDictionary(c => c.Id, c => c.FullName);
-        return View(sales.Select(s => (Sale: s,
-            Motorcycle: motorcycleNames.GetValueOrDefault(s.MotorcycleId, "Moto indisponible"),
-            Customer: customerNames.GetValueOrDefault(s.CustomerId, "Client indisponible"))).ToList());
+        return View(sales.Select(s =>
+        {
+            var invoice = InvoiceSnapshot.Read(s);
+            return (Sale: s, Motorcycle: invoice.Motorcycle, Customer: invoice.Customer.FullName);
+        }).ToList());
     }
 
+    [HttpGet]
     public IActionResult Create()
     {
         PopulateOptions();
-        return View(new Sale { SoldAt = DateTime.Today });
+        return View(new Vente { SoldAt = DateTime.Today });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public IActionResult Create(Sale sale)
+    public IActionResult Create([Bind("MotorcycleId,CustomerId,Channel,Quantity,SoldAt,Discount")] Vente sale)
     {
-        if (!SalesChannels.Options.Contains(sale.Channel, StringComparer.Ordinal))
+        if (!SalesChannels.Options.Contains(sale.Channel))
             ModelState.AddModelError(nameof(sale.Channel), "Choisissez un canal de vente valide.");
 
-        var motorcycle = database.Motorcycles.Find(sale.MotorcycleId);
-        var customerExists = database.Customers.Any(c => c.Id == sale.CustomerId);
-        if (motorcycle is null || !customerExists)
-            ModelState.AddModelError("", "Choisissez une moto et un client valides.");
+        var motorcycle = database.Catalog.SingleOrDefault(m => m.Id == sale.MotorcycleId);
+        var customer = database.Customers.SingleOrDefault(c => c.Id == sale.CustomerId && c.MergedIntoClientId == null);
+        if (motorcycle is not { IsAvailable: true } || customer is null)
+            ModelState.AddModelError("", "Choisissez une moto disponible et un client valides.");
         else
         {
             if (sale.Quantity > motorcycle.Stock)
@@ -42,19 +48,22 @@ public class SalesController(MotoMobiDbContext database, IConfiguration configur
                 ModelState.AddModelError(nameof(sale.Discount), "La remise dépasse le montant de la vente.");
         }
 
-        if (!ModelState.IsValid || motorcycle is null)
+        if (!ModelState.IsValid || motorcycle is null || customer is null || !motorcycle.TrySell(sale.Quantity))
         {
             PopulateOptions(sale.MotorcycleId, sale.CustomerId, sale.Channel);
             return View(sale);
         }
 
         sale.UnitPrice = motorcycle.Price;
-        motorcycle.Stock -= sale.Quantity;
+        var business = database.BusinessProfiles.AsNoTracking().SingleOrDefault()
+            ?? configuration.GetSection("BusinessProfile").Get<BusinessProfile>() ?? new BusinessProfile();
+        sale.InvoiceSnapshotJson = JsonSerializer.Serialize(InvoiceSnapshot.Capture(motorcycle, customer, business));
+        customer.Revision = Guid.NewGuid();
         database.Sales.Add(sale);
         try { database.SaveChanges(); }
         catch (DbUpdateConcurrencyException)
         {
-            ModelState.AddModelError(nameof(sale.Quantity), "Le stock vient d’être modifié. Vérifiez la disponibilité puis réessayez.");
+            ModelState.AddModelError("", "Le stock ou la fiche client a changé. Vérifiez la sélection et réessayez.");
             PopulateOptions(sale.MotorcycleId, sale.CustomerId, sale.Channel);
             return View(sale);
         }
@@ -62,40 +71,63 @@ public class SalesController(MotoMobiDbContext database, IConfiguration configur
         return RedirectToAction(nameof(Index));
     }
 
-    public IActionResult Invoice(int id)
+    [HttpGet, Authorize(Roles = AccountRoles.Admin + "," + AccountRoles.Customer)]
+    public async Task<IActionResult> Invoice(int id)
     {
-        var sale = database.Sales.AsNoTracking().FirstOrDefault(s => s.Id == id);
-        if (sale is null) return NotFound();
-        var motorcycle = database.Motorcycles.AsNoTracking().FirstOrDefault(m => m.Id == sale.MotorcycleId);
-        var customer = database.Customers.AsNoTracking().FirstOrDefault(c => c.Id == sale.CustomerId);
-        if (motorcycle is null || customer is null) return NotFound();
-        var business = database.BusinessProfiles.AsNoTracking().SingleOrDefault() ?? configuration.GetSection("BusinessProfile").Get<BusinessProfile>() ?? new BusinessProfile();
-        return View(new SaleInvoiceViewModel { Sale = sale, Motorcycle = motorcycle, Customer = customer, Business = business });
+        var invoice = await FindInvoice(id);
+        return invoice is null ? NotFound() : View(invoice);
+    }
+
+    [HttpGet, Authorize(Roles = AccountRoles.Admin + "," + AccountRoles.Customer)]
+    public async Task<IActionResult> DownloadInvoice(int id)
+    {
+        var invoice = await FindInvoice(id);
+        return invoice is null ? NotFound() : File(InvoicePdf.Render(invoice), "application/pdf", $"{invoice.Sale.InvoiceNumber}.pdf");
     }
 
     [HttpPost, ValidateAntiForgeryToken]
     public IActionResult Cancel(int id)
     {
-        var sale = database.Sales.FirstOrDefault(s => s.Id == id);
-        if (sale is null) TempData["Error"] = "Vente introuvable.";
-        else if (sale.IsCancelled) TempData["Error"] = "Cette vente est déjà annulée.";
-        else
+        var sale = database.Sales.Find(id);
+        if (sale is null || sale.IsCancelled)
         {
-            var motorcycle = database.Motorcycles.Find(sale.MotorcycleId);
-            sale.IsCancelled = true;
-            sale.CancelledAt = DateTime.Now;
-            if (motorcycle is not null) motorcycle.Stock += sale.Quantity;
+            TempData["Error"] = sale is null ? "Vente introuvable." : "Cette vente est déjà annulée.";
+            return RedirectToAction(nameof(Index));
+        }
+        var motorcycle = database.Motorcycles.Find(sale.MotorcycleId)!;
+        sale.IsCancelled = true;
+        sale.CancelledAt = DateTime.UtcNow;
+        motorcycle.Stock += sale.Quantity;
+        motorcycle.Revision = Guid.NewGuid();
+        try
+        {
             database.SaveChanges();
             TempData["Success"] = $"La vente {sale.Reference} a été annulée. Le stock a été restitué.";
         }
+        catch (DbUpdateConcurrencyException) { TempData["Error"] = "La vente ou le stock a changé. Actualisez l’historique."; }
         return RedirectToAction(nameof(Index));
+    }
+
+    private async Task<SaleInvoiceViewModel?> FindInvoice(int saleId)
+    {
+        var isCustomer = User.IsInRole(AccountRoles.Customer);
+        var sales = database.Sales.AsNoTracking().Where(s => s.Id == saleId);
+        if (isCustomer)
+        {
+            var accountId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            sales = sales.Where(s => database.Users.OfType<CompteClient>()
+                .Any(a => a.Id == accountId && a.IsActive && a.ClientId == s.CustomerId));
+        }
+        var sale = await sales.SingleOrDefaultAsync();
+        return sale is null ? null : new SaleInvoiceViewModel(sale, InvoiceSnapshot.Read(sale), isCustomer);
     }
 
     private void PopulateOptions(int? motorcycleId = null, int? customerId = null, string? channel = null)
     {
-        var motorcycles = database.Motorcycles.AsNoTracking().Where(m => m.Stock > 0).OrderBy(m => m.Brand).ToList();
-        var customers = database.Customers.AsNoTracking().OrderBy(c => c.FullName).ToList();
-        ViewBag.Motorcycles = new SelectList(motorcycles.Select(m => new { m.Id, Label = $"{m.Brand} {m.Model} · {m.Price:N0} DH · stock {m.Stock}" }), "Id", "Label", motorcycleId);
+        var motorcycles = database.Catalog.AsNoTracking().Where(m => !m.IsArchived && m.Stock > 0)
+            .OrderBy(m => m.Modele!.Marque!.Name).ThenBy(m => m.Modele!.Name).ToList();
+        var customers = database.Customers.AsNoTracking().Where(c => c.MergedIntoClientId == null).OrderBy(c => c.FullName).ToList();
+        ViewBag.Motorcycles = new SelectList(motorcycles.Select(m => new { m.Id, Label = $"{m.FullName} · {m.Price:N0} · stock {m.Stock}" }), "Id", "Label", motorcycleId);
         ViewBag.Customers = new SelectList(customers.Select(c => new { c.Id, Label = $"{c.FullName} · {c.Phone}" }), "Id", "Label", customerId);
         ViewBag.Channels = new SelectList(SalesChannels.Options, channel ?? SalesChannels.Showroom);
         ViewBag.HasMotorcycles = motorcycles.Count > 0;

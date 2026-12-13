@@ -1,0 +1,37 @@
+@model IReadOnlyList<Moto>
+@{ ViewData["Title"] = "Mes favoris"; }
+@if (Model.Count == 0)
+{
+    <section class="panel empty-state">
+        <h2>Aucune moto enregistrée</h2>
+        <p>Ajoutez les motos qui vous intéressent depuis le catalogue.</p>
+        <a class="btn btn-primary" asp-controller="Showroom" asp-action="Index" asp-fragment="stock">Voir les motos</a>
+    </section>
+}
+else
+{
+    <div class="portal-favorites">
+        @foreach (var bike in Model)
+        {
+            <article class="panel favorite-card">
+                @if (!string.IsNullOrWhiteSpace(bike.PhotoFileName))
+                {
+                    <img src="@Url.Action("Photo", "Media", new { id = bike.Id })" alt="@bike.FullName" loading="lazy" width="320" height="170" />
+                }
+                <h2>@bike.FullName</h2>
+                <p>@bike.Year · @bike.EngineCc cc · @bike.Condition</p>
+                <span class="stock-pill @(bike.IsAvailable ? "" : "low")">@(bike.IsAvailable ? "Disponible" : "Indisponible")</span>
+                <div class="favorite-actions">
+                    @if (bike.IsAvailable)
+                    {
+                        <a class="btn btn-primary" asp-controller="Showroom" asp-action="Index" asp-route-motorcycleId="@bike.Id" asp-fragment="contact-form">Envoyer une demande</a>
+                    }
+                    <form asp-action="SetFavorite" asp-route-id="@bike.Id" method="post">
+                        <input type="hidden" name="saved" value="false" />
+                        <button class="btn btn-light" type="submit" aria-label="Retirer @bike.FullName des favoris">Retirer</button>
+                    </form>
+                </div>
+            </article>
+        }
+    </div>
+}

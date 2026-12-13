@@ -1,0 +1,14 @@
+@model ModeleMoto
+@{ ViewData["Title"] = Model.Id == 0 ? "Ajouter un modèle" : "Modifier le modèle"; }
+<section class="panel form-panel">
+    <form asp-action="Edit" asp-route-id="@Model.Id" method="post">
+        <div asp-validation-summary="ModelOnly" class="validation-summary" role="alert"></div>
+        <div class="form-grid">
+            <div class="field full-field"><label asp-for="MarqueId">Marque</label><select asp-for="MarqueId" asp-items="ViewBag.Brands" required><option value="">Sélectionnez une marque</option></select><span asp-validation-for="MarqueId"></span></div>
+            <div class="field"><label asp-for="Name">Nom du modèle</label><input asp-for="Name" required maxlength="80" /><span asp-validation-for="Name"></span></div>
+            <div class="field"><label asp-for="EngineCc"></label><input asp-for="EngineCc" type="number" min="1" max="2500" required /><span asp-validation-for="EngineCc"></span></div>
+        </div>
+        <div class="form-actions"><a asp-action="Index" class="btn btn-light">Annuler</a><button type="submit" class="btn btn-primary">Enregistrer le modèle</button></div>
+    </form>
+</section>
+@section Scripts { <partial name="_ValidationScriptsPartial" /> }

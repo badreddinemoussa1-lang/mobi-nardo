@@ -83,70 +83,6 @@ namespace MotoMobiNardo.Migrations
                     b.ToTable("AspNetRoleClaims", (string)null);
                 });
 
-            modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUser", b =>
-                {
-                    b.Property<string>("Id")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("AccessFailedCount")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("ConcurrencyStamp")
-                        .IsConcurrencyToken()
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Email")
-                        .HasMaxLength(256)
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("EmailConfirmed")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<bool>("LockoutEnabled")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<DateTimeOffset?>("LockoutEnd")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("NormalizedEmail")
-                        .HasMaxLength(256)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("NormalizedUserName")
-                        .HasMaxLength(256)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PasswordHash")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("PhoneNumber")
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("PhoneNumberConfirmed")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("SecurityStamp")
-                        .HasColumnType("TEXT");
-
-                    b.Property<bool>("TwoFactorEnabled")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("UserName")
-                        .HasMaxLength(256)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("NormalizedEmail")
-                        .HasDatabaseName("EmailIndex");
-
-                    b.HasIndex("NormalizedUserName")
-                        .IsUnique()
-                        .HasDatabaseName("UserNameIndex");
-
-                    b.ToTable("AspNetUsers", (string)null);
-                });
-
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
                 {
                     b.Property<int>("Id")
@@ -226,41 +162,6 @@ namespace MotoMobiNardo.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
-            modelBuilder.Entity("MotoMobiNardo.Models.AcquisitionInquiry", b =>
-                {
-                    b.Property<int>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("INTEGER");
-
-                    b.Property<string>("Company")
-                        .HasMaxLength(120)
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("CreatedAtUtc")
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Email")
-                        .IsRequired()
-                        .HasMaxLength(254)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Message")
-                        .IsRequired()
-                        .HasMaxLength(2000)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("Name")
-                        .IsRequired()
-                        .HasMaxLength(100)
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("CreatedAtUtc");
-
-                    b.ToTable("AcquisitionInquiries");
-                });
-
             modelBuilder.Entity("MotoMobiNardo.Models.BusinessProfile", b =>
                 {
                     b.Property<int>("Id")
@@ -309,9 +210,15 @@ namespace MotoMobiNardo.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("LiveCatalogUrl")
+                    b.Property<string>("LegacyLiveCatalogUrl")
                         .HasMaxLength(500)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .HasColumnName("LiveCatalogUrl");
+
+                    b.Property<string>("LegacyOfficialWebsiteUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("TEXT")
+                        .HasColumnName("OfficialWebsiteUrl");
 
                     b.Property<string>("LogoUrl")
                         .HasMaxLength(500)
@@ -320,10 +227,6 @@ namespace MotoMobiNardo.Migrations
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(100)
-                        .HasColumnType("TEXT");
-
-                    b.Property<string>("OfficialWebsiteUrl")
-                        .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
                     b.Property<string>("OpeningHours")
@@ -365,7 +268,7 @@ namespace MotoMobiNardo.Migrations
                     b.ToTable("BusinessProfiles");
                 });
 
-            modelBuilder.Entity("MotoMobiNardo.Models.Customer", b =>
+            modelBuilder.Entity("MotoMobiNardo.Models.Client", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -383,21 +286,45 @@ namespace MotoMobiNardo.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("TEXT");
 
+                    b.Property<DateTime?>("HistoryCodeExpiresAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("HistoryCodeHash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("MergedIntoClientId")
+                        .HasColumnType("INTEGER");
+
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("HistoryCodeHash")
+                        .IsUnique();
+
+                    b.HasIndex("MergedIntoClientId");
 
                     b.HasIndex("Phone");
 
                     b.ToTable("Customers");
                 });
 
-            modelBuilder.Entity("MotoMobiNardo.Models.CustomerInquiry", b =>
+            modelBuilder.Entity("MotoMobiNardo.Models.DemandeClient", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int?>("ClientId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("ConsentToContact")
                         .HasColumnType("INTEGER");
 
                     b.Property<DateTime>("CreatedAtUtc")
@@ -428,6 +355,13 @@ namespace MotoMobiNardo.Migrations
                         .HasMaxLength(24)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("PreviousStatus")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Status")
                         .IsRequired()
                         .HasMaxLength(24)
@@ -443,6 +377,8 @@ namespace MotoMobiNardo.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("ClientId");
+
                     b.HasIndex("MotorcycleId");
 
                     b.HasIndex("Phone");
@@ -452,16 +388,70 @@ namespace MotoMobiNardo.Migrations
                     b.ToTable("CustomerInquiries");
                 });
 
-            modelBuilder.Entity("MotoMobiNardo.Models.Motorcycle", b =>
+            modelBuilder.Entity("MotoMobiNardo.Models.Favorite", b =>
+                {
+                    b.Property<string>("AccountId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("MotorcycleId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("AccountId", "MotorcycleId");
+
+                    b.HasIndex("MotorcycleId");
+
+                    b.ToTable("Favorites");
+                });
+
+            modelBuilder.Entity("MotoMobiNardo.Models.Marque", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Brand")
+                    b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(60)
                         .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Marques");
+                });
+
+            modelBuilder.Entity("MotoMobiNardo.Models.ModeleMoto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("EngineCc")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MarqueId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("MarqueId", "Name", "EngineCc")
+                        .IsUnique();
+
+                    b.ToTable("ModelesMoto");
+                });
+
+            modelBuilder.Entity("MotoMobiNardo.Models.Moto", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("Category")
                         .IsRequired()
@@ -478,13 +468,39 @@ namespace MotoMobiNardo.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("EngineCc")
+                    b.Property<bool>("IsArchived")
                         .HasColumnType("INTEGER");
 
-                    b.Property<string>("Model")
+                    b.Property<bool>("IsLegacyUsedLot")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("LegacyBrand")
                         .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(60)
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("")
+                        .HasColumnName("Brand");
+
+                    b.Property<int>("LegacyEngineCc")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(125)
+                        .HasColumnName("EngineCc");
+
+                    b.Property<string>("LegacyModel")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
                         .HasMaxLength(80)
-                        .HasColumnType("TEXT");
+                        .HasColumnType("TEXT")
+                        .HasDefaultValue("")
+                        .HasColumnName("Model");
+
+                    b.Property<int?>("MileageKm")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("ModeleMotoId")
+                        .HasColumnType("INTEGER");
 
                     b.Property<string>("PhotoFileName")
                         .HasMaxLength(100)
@@ -493,8 +509,11 @@ namespace MotoMobiNardo.Migrations
                     b.Property<decimal>("Price")
                         .HasColumnType("TEXT");
 
-                    b.Property<int>("Stock")
+                    b.Property<Guid>("Revision")
                         .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Stock")
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("Year")
@@ -502,9 +521,14 @@ namespace MotoMobiNardo.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Brand", "Model");
+                    b.HasIndex("ModeleMotoId");
 
-                    b.ToTable("Motorcycles");
+                    b.ToTable("Motorcycles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Motorcycles_Stock", "\"Stock\" >= 0");
+
+                            t.HasCheckConstraint("CK_Motorcycles_UsedStock", "\"Condition\" <> 'Occasion' OR \"IsLegacyUsedLot\" OR \"Stock\" <= 1");
+                        });
                 });
 
             modelBuilder.Entity("MotoMobiNardo.Models.MotorcyclePhoto", b =>
@@ -526,7 +550,88 @@ namespace MotoMobiNardo.Migrations
                     b.ToTable("MotorcyclePhotos");
                 });
 
-            modelBuilder.Entity("MotoMobiNardo.Models.Sale", b =>
+            modelBuilder.Entity("MotoMobiNardo.Models.Utilisateur", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AccessFailedCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("AccountType")
+                        .IsRequired()
+                        .HasMaxLength(21)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("EmailConfirmed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER")
+                        .HasDefaultValue(true);
+
+                    b.Property<bool>("LockoutEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTimeOffset?>("LockoutEnd")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedEmail")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("NormalizedUserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PasswordHash")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PhoneNumber")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("PhoneNumberConfirmed")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SecurityStamp")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("TwoFactorEnabled")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("UserName")
+                        .HasMaxLength(256)
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("NormalizedEmail")
+                        .HasDatabaseName("EmailIndex");
+
+                    b.HasIndex("NormalizedUserName")
+                        .IsUnique()
+                        .HasDatabaseName("UserNameIndex");
+
+                    b.ToTable("AspNetUsers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_AspNetUsers_Client", "\"AccountType\" <> 'CompteClient' OR \"ClientId\" IS NOT NULL");
+                        });
+
+                    b.HasDiscriminator<string>("AccountType").HasValue("Utilisateur");
+
+                    b.UseTphMappingStrategy();
+                });
+
+            modelBuilder.Entity("MotoMobiNardo.Models.Vente", b =>
                 {
                     b.Property<int>("Id")
                         .ValueGeneratedOnAdd()
@@ -549,7 +654,11 @@ namespace MotoMobiNardo.Migrations
                         .HasPrecision(12, 2)
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("InvoiceSnapshotJson")
+                        .HasColumnType("TEXT");
+
                     b.Property<bool>("IsCancelled")
+                        .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.Property<int>("MotorcycleId")
@@ -574,6 +683,39 @@ namespace MotoMobiNardo.Migrations
                     b.ToTable("Sales");
                 });
 
+            modelBuilder.Entity("MotoMobiNardo.Models.Administrateur", b =>
+                {
+                    b.HasBaseType("MotoMobiNardo.Models.Utilisateur");
+
+                    b.ToTable(t =>
+                        {
+                            t.HasCheckConstraint("CK_AspNetUsers_Client", "\"AccountType\" <> 'CompteClient' OR \"ClientId\" IS NOT NULL");
+                        });
+
+                    b.HasDiscriminator().HasValue("Administrateur");
+                });
+
+            modelBuilder.Entity("MotoMobiNardo.Models.CompteClient", b =>
+                {
+                    b.HasBaseType("MotoMobiNardo.Models.Utilisateur");
+
+                    b.Property<int>("ClientId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("RegisteredAtUtc")
+                        .HasColumnType("TEXT");
+
+                    b.HasIndex("ClientId")
+                        .IsUnique();
+
+                    b.ToTable(t =>
+                        {
+                            t.HasCheckConstraint("CK_AspNetUsers_Client", "\"AccountType\" <> 'CompteClient' OR \"ClientId\" IS NOT NULL");
+                        });
+
+                    b.HasDiscriminator().HasValue("CompteClient");
+                });
+
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<string>", b =>
                 {
                     b.HasOne("Microsoft.AspNetCore.Identity.IdentityRole", null)
@@ -585,7 +727,7 @@ namespace MotoMobiNardo.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserClaim<string>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    b.HasOne("MotoMobiNardo.Models.Utilisateur", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -594,7 +736,7 @@ namespace MotoMobiNardo.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserLogin<string>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    b.HasOne("MotoMobiNardo.Models.Utilisateur", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -609,7 +751,7 @@ namespace MotoMobiNardo.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    b.HasOne("MotoMobiNardo.Models.Utilisateur", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
@@ -618,46 +760,114 @@ namespace MotoMobiNardo.Migrations
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityUserToken<string>", b =>
                 {
-                    b.HasOne("Microsoft.AspNetCore.Identity.IdentityUser", null)
+                    b.HasOne("MotoMobiNardo.Models.Utilisateur", null)
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("MotoMobiNardo.Models.CustomerInquiry", b =>
+            modelBuilder.Entity("MotoMobiNardo.Models.Client", b =>
                 {
-                    b.HasOne("MotoMobiNardo.Models.Motorcycle", null)
+                    b.HasOne("MotoMobiNardo.Models.Client", null)
+                        .WithMany()
+                        .HasForeignKey("MergedIntoClientId")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("MotoMobiNardo.Models.DemandeClient", b =>
+                {
+                    b.HasOne("MotoMobiNardo.Models.Client", null)
+                        .WithMany()
+                        .HasForeignKey("ClientId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("MotoMobiNardo.Models.Moto", null)
                         .WithMany()
                         .HasForeignKey("MotorcycleId")
                         .OnDelete(DeleteBehavior.SetNull);
                 });
 
+            modelBuilder.Entity("MotoMobiNardo.Models.Favorite", b =>
+                {
+                    b.HasOne("MotoMobiNardo.Models.CompteClient", null)
+                        .WithMany()
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MotoMobiNardo.Models.Moto", "Motorcycle")
+                        .WithMany()
+                        .HasForeignKey("MotorcycleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Motorcycle");
+                });
+
+            modelBuilder.Entity("MotoMobiNardo.Models.ModeleMoto", b =>
+                {
+                    b.HasOne("MotoMobiNardo.Models.Marque", "Marque")
+                        .WithMany()
+                        .HasForeignKey("MarqueId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Marque");
+                });
+
+            modelBuilder.Entity("MotoMobiNardo.Models.Moto", b =>
+                {
+                    b.HasOne("MotoMobiNardo.Models.ModeleMoto", "Modele")
+                        .WithMany()
+                        .HasForeignKey("ModeleMotoId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Modele");
+                });
+
             modelBuilder.Entity("MotoMobiNardo.Models.MotorcyclePhoto", b =>
                 {
-                    b.HasOne("MotoMobiNardo.Models.Motorcycle", null)
+                    b.HasOne("MotoMobiNardo.Models.Moto", null)
                         .WithOne("Photo")
                         .HasForeignKey("MotoMobiNardo.Models.MotorcyclePhoto", "MotorcycleId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("MotoMobiNardo.Models.Sale", b =>
+            modelBuilder.Entity("MotoMobiNardo.Models.Vente", b =>
                 {
-                    b.HasOne("MotoMobiNardo.Models.Customer", null)
+                    b.HasOne("MotoMobiNardo.Models.Client", null)
                         .WithMany()
                         .HasForeignKey("CustomerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("MotoMobiNardo.Models.Motorcycle", null)
+                    b.HasOne("MotoMobiNardo.Models.Moto", null)
                         .WithMany()
                         .HasForeignKey("MotorcycleId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("MotoMobiNardo.Models.Motorcycle", b =>
+            modelBuilder.Entity("MotoMobiNardo.Models.CompteClient", b =>
+                {
+                    b.HasOne("MotoMobiNardo.Models.Client", "Client")
+                        .WithOne("Account")
+                        .HasForeignKey("MotoMobiNardo.Models.CompteClient", "ClientId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Client");
+                });
+
+            modelBuilder.Entity("MotoMobiNardo.Models.Client", b =>
+                {
+                    b.Navigation("Account");
+                });
+
+            modelBuilder.Entity("MotoMobiNardo.Models.Moto", b =>
                 {
                     b.Navigation("Photo");
                 });

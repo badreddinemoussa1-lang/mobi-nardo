@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace MotoMobiNardo.Models;
 
-public sealed class CustomerInquiry
+public sealed class DemandeClient
 {
     public int Id { get; set; }
 
@@ -16,6 +16,10 @@ public sealed class CustomerInquiry
     public string? Email { get; set; }
 
     public int? MotorcycleId { get; set; }
+    public int? ClientId { get; set; }
+    public bool ConsentToContact { get; set; }
+    public string? PreviousStatus { get; set; }
+    public Guid Revision { get; set; } = Guid.NewGuid();
 
     [Required, StringLength(32)]
     public string Type { get; set; } = CustomerInquiryTypes.Availability;
@@ -39,7 +43,7 @@ public sealed class CustomerInquiryInput
     [Display(Name = "Votre nom")]
     public string Name { get; set; } = "";
 
-    [Required, StringLength(24)]
+    [Required(ErrorMessage = "Indiquez votre numéro de téléphone."), Phone(ErrorMessage = "Indiquez un numéro valide."), StringLength(24)]
     [Display(Name = "Téléphone / WhatsApp")]
     public string Phone { get; set; } = "";
 
@@ -79,18 +83,28 @@ public static class CustomerInquiryTypes
 
 public static class CustomerInquiryStatuses
 {
-    public const string New = "Nouveau";
-    public const string Contacted = "Contacté";
-    public const string Interested = "Intéressé";
-    public const string Reserved = "Réservé";
-    public const string Won = "Vente conclue";
-    public const string Lost = "Perdu";
+    public const string New = "Nouvelle";
+    public const string InProgress = "En cours";
+    public const string Contacted = "Contactée";
+    public const string Converted = "Convertie";
+    public const string Closed = "Clôturée";
 
-    public static IReadOnlyList<string> Options { get; } = [New, Contacted, Interested, Reserved, Won, Lost];
+    public static IReadOnlyList<string> Options { get; } = [New, InProgress, Contacted, Converted, Closed];
+
+    public static IReadOnlyList<string> Next(string current) => current switch
+    {
+        New => [New, InProgress],
+        InProgress => [InProgress, Contacted],
+        Contacted => [Contacted, Converted, Closed],
+        _ => [current]
+    };
 }
 
 public sealed class CustomerInquiriesViewModel
 {
-    public IReadOnlyList<CustomerInquiry> Inquiries { get; init; } = [];
+    public IReadOnlyList<DemandeClient> Inquiries { get; init; } = [];
     public IReadOnlyDictionary<int, string> MotorcycleNames { get; init; } = new Dictionary<int, string>();
+    public IReadOnlyDictionary<int, string> ClientNames { get; init; } = new Dictionary<int, string>();
+    public string? Search { get; init; }
+    public string? Status { get; init; }
 }

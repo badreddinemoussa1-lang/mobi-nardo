@@ -62,14 +62,6 @@ public class BusinessProfile
     [Display(Name = "Facebook")]
     public string? FacebookUrl { get; set; }
 
-    [Url, StringLength(500)]
-    [Display(Name = "Site officiel")]
-    public string? OfficialWebsiteUrl { get; set; }
-
-    [Url, StringLength(500)]
-    [Display(Name = "Catalogue hébergé existant")]
-    public string? LiveCatalogUrl { get; set; }
-
     [Required, StringLength(8)]
     [Display(Name = "Devise")]
     public string Currency { get; set; } = "DH";

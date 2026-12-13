@@ -1,13 +1,15 @@
-@model MotoMobiNardo.Models.CustomerInquiriesViewModel
-@{
-    ViewData["Title"] = "Prospects web";
-    ViewData["PageHeading"] = "Prospects web";
-    var statuses = MotoMobiNardo.Models.CustomerInquiryStatuses.Options;
-}
-<div class="page-toolbar"><p class="page-intro">Suivez les demandes envoyées depuis le showroom public. Répondez par téléphone ou WhatsApp, puis mettez à jour l’étape.</p><span class="stock-pill">@Model.Inquiries.Count demande(s) récentes</span></div>
+@model CustomerInquiriesViewModel
+@{ ViewData["Title"] = "Demandes clients"; }
+<form method="get" class="leads-filter" aria-label="Filtrer les demandes clients">
+    <div class="field"><label for="search">Rechercher</label><input id="search" name="search" value="@Model.Search" placeholder="Nom, téléphone, e-mail ou message" /></div>
+    <div class="field"><label for="status">Statut</label><select id="status" name="status"><option value="">Tous les statuts</option>
+        @foreach (var status in CustomerInquiryStatuses.Options) { <option value="@status" selected="@(status == Model.Status)">@status</option> }
+    </select></div>
+    <button class="btn btn-primary" type="submit">Filtrer</button>
+</form>
 @if (Model.Inquiries.Count == 0)
 {
-    <section class="panel empty-state"><h3>Les prochaines demandes apparaîtront ici.</h3><p>Le formulaire du showroom enregistre le nom, le téléphone et la moto demandée avec le consentement du client.</p></section>
+    <section class="panel empty-state"><h2>Aucune demande à afficher</h2><p>Les demandes du catalogue apparaissent ici. Vous pouvez modifier les filtres.</p></section>
 }
 else
 {
@@ -15,21 +17,31 @@ else
     @foreach (var lead in Model.Inquiries)
     {
         var whatsapp = new string(lead.Phone.Where(char.IsDigit).ToArray());
-        if (whatsapp.StartsWith("00")) { whatsapp = whatsapp[2..]; }
-        else if (whatsapp.StartsWith("0")) { whatsapp = "212" + whatsapp[1..]; }
-        var whatsappMessage = Uri.EscapeDataString($"Salam {lead.Name}, vous avez demandé des informations sur {((lead.MotorcycleId.HasValue && Model.MotorcycleNames.TryGetValue(lead.MotorcycleId.Value, out var bikeName)) ? bikeName : "notre showroom")}. Comment puis-je vous aider ?");
+        if (whatsapp.StartsWith("00")) whatsapp = whatsapp[2..];
+        else if (whatsapp.StartsWith("0")) whatsapp = "212" + whatsapp[1..];
+        var motorcycle = lead.MotorcycleId.HasValue ? Model.MotorcycleNames.GetValueOrDefault(lead.MotorcycleId.Value) : null;
+        var whatsappMessage = Uri.EscapeDataString($"Bonjour {lead.Name}, je vous contacte au sujet de votre demande pour {motorcycle ?? "notre catalogue"}. Comment puis-je vous aider ?");
         <article class="panel lead-card">
-            <div class="lead-heading"><div><span class="eyebrow">DEMANDE · @lead.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span><h2>@lead.Name</h2></div><span class="lead-status">@lead.Status</span></div>
-            <div class="lead-meta"><span>@lead.Type</span><span>@(lead.MotorcycleId.HasValue ? Model.MotorcycleNames.GetValueOrDefault(lead.MotorcycleId.Value, "Moto supprimée") : "Aucun modèle choisi")</span></div>
+            <div class="lead-heading"><div><span class="eyebrow">@lead.CreatedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span><h2>@lead.Name</h2></div><span class="lead-status">@lead.Status</span></div>
+            <div class="lead-meta"><span>@lead.Type</span><span>@(motorcycle ?? "Demande générale")</span>
+                @if (lead.ClientId is int clientId) { <a asp-controller="Customers" asp-action="Edit" asp-route-id="@clientId">Fiche : @Model.ClientNames.GetValueOrDefault(clientId, "Client")</a> }
+                else { <span>Visiteur</span> }
+            </div>
             @if (!string.IsNullOrWhiteSpace(lead.Message)) { <p class="lead-message">@lead.Message</p> }
-            <div class="lead-contact"><a href="tel:@lead.Phone">@lead.Phone</a>@if (!string.IsNullOrWhiteSpace(lead.Email)) { <a href="mailto:@lead.Email">@lead.Email</a> }<a class="btn btn-light" href="https://wa.me/@whatsapp?text=@whatsappMessage" target="_blank" rel="noopener noreferrer">Répondre sur WhatsApp ↗</a></div>
+            <div class="lead-contact">
+                <a href="tel:@lead.Phone">@lead.Phone</a>
+                @if (!string.IsNullOrWhiteSpace(lead.Email)) { <a href="mailto:@lead.Email">@lead.Email</a> }
+                @if (whatsapp.Length > 0) { <a class="btn btn-light" href="https://wa.me/@whatsapp?text=@whatsappMessage" target="_blank" rel="noopener noreferrer">Répondre sur WhatsApp</a> }
+                @if (lead.ClientId is null) { <a class="btn btn-light" asp-action="Attach" asp-route-id="@lead.Id">Rattacher à un client</a> }
+            </div>
             <form asp-action="Update" method="post" class="lead-update-form">
-                @Html.AntiForgeryToken()<input type="hidden" name="id" value="@lead.Id" />
-                <label>Étape<select name="status">@foreach (var status in statuses) { <option value="@status" selected="@(status == lead.Status)">@status</option> }</select></label>
-                <label class="lead-note">Note interne<textarea name="internalNote" rows="2" maxlength="2000" placeholder="Prochaine action, préférence ou suivi…">@lead.InternalNote</textarea></label>
+                <input type="hidden" name="id" value="@lead.Id" />
+                <input type="hidden" name="revision" value="@lead.Revision" />
+                <label>Statut<select name="status">@foreach (var status in CustomerInquiryStatuses.Next(lead.Status)) { <option value="@status" selected="@(status == lead.Status)">@status</option> }</select></label>
+                <label>Note interne<textarea name="internalNote" rows="2" maxlength="2000" placeholder="Prochaine action ou suivi">@lead.InternalNote</textarea></label>
                 <button class="btn btn-primary" type="submit">Enregistrer le suivi</button>
             </form>
-            @if (lead.Status == MotoMobiNardo.Models.CustomerInquiryStatuses.Won) { <p class="lead-reminder">Enregistrez la transaction correspondante dans « Ventes » pour qu’elle apparaisse dans les revenus du tableau de bord.</p> }
+            @if (lead.Status == CustomerInquiryStatuses.Converted) { <p class="lead-reminder">Enregistrez la transaction dans « Ventes et factures » pour qu’elle apparaisse dans les ventes.</p> }
         </article>
     }
     </div>

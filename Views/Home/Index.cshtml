@@ -1,4 +1,4 @@
-@model MotoMobiNardo.Models.DashboardViewModel
+@model MotoMobiNardo.Models.TableauDeBordAdmin
 @using System.Globalization
 @{
     ViewData["Title"] = "Tableau de bord";
@@ -8,8 +8,8 @@
 
 <section class="dashboard-hero">
     <div class="dashboard-hero-copy">
-        <span class="dashboard-kicker"><i></i> PERFORMANCE CONCESSION · @Model.SelectedYear</span>
-        <h2>Vos ventes.<br /><em>En mouvement.</em></h2>
+        <span class="eyebrow">Ventes · @Model.SelectedYear</span>
+        <h2>Performance des <em>ventes.</em></h2>
         <p>Suivez le chiffre d’affaires, les motos vendues et les canaux qui génèrent vos ventes.</p>
         <a asp-controller="Sales" asp-action="Create" class="dashboard-hero-link">Enregistrer une vente <span>↗</span></a>
     </div>
@@ -25,7 +25,7 @@
             <strong class="best-seller-name">@Model.BestSeller</strong>
             <span class="best-seller-meta">@Model.BestSellerUnits unité(s) vendue(s) sur la période sélectionnée</span>
         }
-        <div class="best-seller-orbit" aria-hidden="true"><span>🏍</span></div>
+
     </div>
 </section>
 
@@ -46,7 +46,7 @@
     <article class="dashboard-kpi"><div class="kpi-label">VENTES ACTIVES <span>↗</span></div><strong>@Model.ActiveSaleCount</strong><p>Factures non annulées</p></article>
     <article class="dashboard-kpi"><div class="kpi-label">PANIER MOYEN <span>◷</span></div><strong>@Model.AverageSale.ToString("N0", culture) <small>DH</small></strong><p>Chiffre d’affaires ÷ ventes</p></article>
     <article class="dashboard-kpi"><div class="kpi-label">PROSPECTS À SUIVRE <span>✉</span></div><strong>@Model.OpenInquiryCount</strong><p><a asp-controller="Leads" asp-action="Index">Ouvrir le suivi commercial ↗</a></p></article>
-    <article class="dashboard-kpi"><div class="kpi-label">DEMANDES RÉSERVÉES <span>◉</span></div><strong>@Model.ReservedInquiryCount</strong><p>Étape du pipeline prospects</p></article>
+    <article class="dashboard-kpi"><div class="kpi-label">NOUVELLES DEMANDES <span>◉</span></div><strong>@Model.NewInquiryCount</strong><p>Demandes à traiter</p></article>
     <article class="dashboard-kpi"><div class="kpi-label">AUJOURD’HUI <span>↗</span></div><strong>@Model.TodayRevenue.ToString("N0", culture) <small>DH</small></strong><p>Ventes enregistrées ce jour</p></article>
     <article class="dashboard-kpi"><div class="kpi-label">CETTE SEMAINE <span>↗</span></div><strong>@Model.ThisWeekRevenue.ToString("N0", culture) <small>DH</small></strong><p>Depuis lundi</p></article>
     <article class="dashboard-kpi"><div class="kpi-label">CE MOIS-CI <span>↗</span></div><strong>@Model.ThisMonthRevenue.ToString("N0", culture) <small>DH</small></strong><p>Du 1er au dernier jour du mois</p></article>
@@ -61,7 +61,8 @@
         }
         else
         {
-            <div class="monthly-chart" role="img" aria-label="Chiffre d’affaires mensuel pour l’année @Model.SelectedYear">
+            var monthlySummary = string.Join(", ", Model.MonthlyRevenue.Select(month => $"{month.Label} : {month.Revenue.ToString("N0", culture)} DH"));
+            <div class="monthly-chart" role="img" aria-label="Chiffre d’affaires mensuel en @Model.SelectedYear. @monthlySummary">
                 @foreach (var month in Model.MonthlyRevenue)
                 {
                     var height = month.HeightPercent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
@@ -83,7 +84,7 @@
         }
         else
         {
-            <div class="brand-chart" role="img" aria-label="Chiffre d’affaires par marque pour l’année @Model.SelectedYear">
+            <div class="brand-chart" role="group" aria-label="Chiffre d’affaires par marque pour l’année @Model.SelectedYear">
                 @foreach (var item in Model.BrandRevenue)
                 {
                     var width = item.WidthPercent.ToString("0.##", CultureInfo.InvariantCulture) + "%";
@@ -118,7 +119,7 @@
         @if (Model.RecentSales.Count == 0) { <div class="chart-empty compact-empty"><strong>Aucune vente sur cette période</strong><small>Les ventes actives apparaîtront ici.</small></div> }
         else
         {
-            <div class="table-responsive"><table class="table dashboard-table"><thead><tr><th>CLIENT / RÉF.</th><th>MOTO</th><th>CANAL</th><th>DATE</th><th class="text-end">TOTAL</th></tr></thead><tbody>
+            <div class="table-responsive" tabindex="0" role="region" aria-label="Ventes récentes"><table class="table dashboard-table"><thead><tr><th>CLIENT / RÉF.</th><th>MOTO</th><th>CANAL</th><th>DATE</th><th class="text-end">TOTAL</th></tr></thead><tbody>
                 @foreach (var row in Model.RecentSales)
                 {
                     <tr><td><strong>@row.Customer</strong><small>@row.Sale.InvoiceNumber</small></td><td>@row.Motorcycle</td><td><span class="channel-tag">@row.Sale.Channel</span></td><td>@row.Sale.SoldAt.ToString("dd/MM/yyyy")</td><td class="text-end amount">@row.Sale.Total.ToString("N0", culture) DH</td></tr>

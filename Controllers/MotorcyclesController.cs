@@ -1,157 +1,178 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using MotoMobiNardo.Data;
 using MotoMobiNardo.Models;
 
 namespace MotoMobiNardo.Controllers;
 
-public class MotorcyclesController(MotoMobiDbContext database, IWebHostEnvironment environment) : Controller
+public class MotorcyclesController(MotoMobiDbContext database) : Controller
 {
-    public IActionResult Index(string? search)
+    private const string ListingFields = "Id,ModeleMotoId,Year,MileageKm,Price,Stock,Description,Category,Condition,Revision";
+
+    public IActionResult Index(string? search, bool archived = false)
     {
         ViewBag.Search = search;
-        var query = database.Motorcycles.AsNoTracking();
+        ViewBag.Archived = archived;
+        var query = database.Catalog.AsNoTracking().Where(m => m.IsArchived == archived);
         if (!string.IsNullOrWhiteSpace(search))
-            query = query.Where(m => m.Brand.Contains(search) || m.Model.Contains(search));
-        return View(query.OrderBy(m => m.Brand).ThenBy(m => m.Model).ToList());
+        {
+            var term = search.Trim().ToUpperInvariant();
+            query = query.Where(m => m.Modele!.Marque!.Name.ToUpper().Contains(term) || m.Modele.Name.ToUpper().Contains(term));
+        }
+        return View(query.OrderBy(m => m.Modele!.Marque!.Name).ThenBy(m => m.Modele!.Name).ToList());
     }
 
-    public IActionResult Create() => View(new Motorcycle());
+    public IActionResult Create()
+    {
+        PopulateModels();
+        return View(new Moto());
+    }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Create(Motorcycle motorcycle, IFormFile? photo, CancellationToken cancellationToken)
+    public async Task<IActionResult> Create([Bind(ListingFields)] Moto input, IFormFile? photo, CancellationToken cancellationToken)
     {
-        ValidateOptions(motorcycle);
-        if (!ModelState.IsValid) return View(motorcycle);
-        if (photo is not null)
+        ValidateListing(input);
+        if (ModelState.IsValid) await AssignPhoto(input, photo, cancellationToken);
+        if (!ModelState.IsValid)
         {
-            motorcycle.PhotoFileName = await SavePhotoAsync(photo, motorcycle, cancellationToken);
-            if (!ModelState.IsValid) return View(motorcycle);
+            PopulateModels();
+            return View(input);
         }
-        database.Motorcycles.Add(motorcycle);
-        database.SaveChanges();
+
+        input.Id = 0;
+        input.Revision = Guid.NewGuid();
+        database.Motorcycles.Add(input);
+        await database.SaveChangesAsync(cancellationToken);
         TempData["Success"] = "La moto a été ajoutée au catalogue.";
         return RedirectToAction(nameof(Index));
     }
 
     public IActionResult Edit(int id)
     {
-        var motorcycle = database.Motorcycles.Find(id);
-        return motorcycle is null ? NotFound() : View(motorcycle);
+        var motorcycle = database.Catalog.SingleOrDefault(m => m.Id == id);
+        if (motorcycle is null) return NotFound();
+        PopulateModels();
+        return View(motorcycle);
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, Motorcycle motorcycle, IFormFile? photo, CancellationToken cancellationToken)
+    public async Task<IActionResult> Edit(int id, [Bind(ListingFields)] Moto input, IFormFile? photo, CancellationToken cancellationToken)
     {
-        if (id != motorcycle.Id) return BadRequest();
-        if (!ModelState.IsValid) return View(motorcycle);
-        var current = database.Motorcycles.Include(m => m.Photo).SingleOrDefault(m => m.Id == id);
+        if (id != input.Id) return BadRequest();
+        var current = await database.Catalog.Include(m => m.Photo).SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
         if (current is null) return NotFound();
-        ValidateOptions(motorcycle);
-        if (!ModelState.IsValid) return View(motorcycle);
-        if (photo is not null)
-        {
-            var replacement = await SavePhotoAsync(photo, motorcycle, cancellationToken);
-            if (!ModelState.IsValid) return View(motorcycle);
-            current.PhotoFileName = replacement;
-            current.Photo = motorcycle.Photo;
-        }
-        motorcycle.PhotoFileName = current.PhotoFileName;
-        current.Brand = motorcycle.Brand;
-        current.Model = motorcycle.Model;
-        current.Year = motorcycle.Year;
-        current.EngineCc = motorcycle.EngineCc;
-        current.Price = motorcycle.Price;
-        current.Stock = motorcycle.Stock;
-        current.Description = motorcycle.Description;
-        current.Category = motorcycle.Category;
-        current.Condition = motorcycle.Condition;
-        try { database.SaveChanges(); }
-        catch (DbUpdateConcurrencyException)
-        {
-            ModelState.AddModelError(nameof(motorcycle.Stock), "Le stock a changé pendant la modification. Rechargez la page et réessayez.");
-            return View(motorcycle);
-        }
-        TempData["Success"] = "Les informations de la moto ont été mises à jour.";
-        return RedirectToAction(nameof(Index));
-    }
+        input.Modele = current.Modele;
+        input.PhotoFileName = current.PhotoFileName;
 
-    private void ValidateOptions(Motorcycle motorcycle)
-    {
-        if (!MotorcycleCategories.Options.Contains(motorcycle.Category, StringComparer.Ordinal))
-            ModelState.AddModelError(nameof(motorcycle.Category), "Choisissez une catégorie valide.");
-        if (!MotorcycleConditions.Options.Contains(motorcycle.Condition, StringComparer.Ordinal))
-            ModelState.AddModelError(nameof(motorcycle.Condition), "Choisissez un état valide.");
-    }
-
-    private async Task<string?> SavePhotoAsync(IFormFile photo, Motorcycle motorcycle, CancellationToken cancellationToken)
-    {
-        const long maxBytes = 4 * 1024 * 1024;
-        if (photo.Length == 0 || photo.Length > maxBytes)
+        if (input.Revision != current.Revision)
+            ModelState.AddModelError("", "La fiche a changé. Rechargez la page avant de réessayer.");
+        ValidateListing(input, current);
+        if (ModelState.IsValid) await AssignPhoto(input, photo, cancellationToken);
+        if (!ModelState.IsValid)
         {
-            ModelState.AddModelError(nameof(Motorcycle.PhotoFileName), "Choisissez une photo JPG, PNG ou WebP de 4 Mo maximum.");
-            return null;
+            PopulateModels();
+            return View(input);
         }
 
-        var extension = Path.GetExtension(photo.FileName).ToLowerInvariant();
-        var mime = extension switch { ".jpg" or ".jpeg" => "image/jpeg", ".png" => "image/png", ".webp" => "image/webp", _ => "" };
-        if (mime.Length == 0 || photo.ContentType != mime)
+        current.ModeleMotoId = input.ModeleMotoId;
+        current.Year = input.Year;
+        current.MileageKm = input.MileageKm;
+        current.Price = input.Price;
+        current.Stock = input.Stock;
+        current.Description = input.Description;
+        current.Category = input.Category;
+        current.Condition = input.Condition;
+        current.Revision = Guid.NewGuid();
+        if (input.Photo is not null)
         {
-            ModelState.AddModelError(nameof(Motorcycle.PhotoFileName), "Format non accepté. Utilisez JPG, PNG ou WebP.");
-            return null;
-        }
-
-        var header = new byte[12];
-        await using (var source = photo.OpenReadStream())
-        {
-            var count = await source.ReadAsync(header, cancellationToken);
-            var valid = extension switch
+            current.PhotoFileName = input.PhotoFileName;
+            if (current.Photo is null) current.Photo = input.Photo;
+            else
             {
-                ".jpg" or ".jpeg" => count >= 3 && header[0] == 0xff && header[1] == 0xd8 && header[2] == 0xff,
-                ".png" => count >= 8 && header.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
-                ".webp" => count >= 12 && System.Text.Encoding.ASCII.GetString(header, 0, 4) == "RIFF" && System.Text.Encoding.ASCII.GetString(header, 8, 4) == "WEBP",
-                _ => false
-            };
-            if (!valid)
-            {
-                ModelState.AddModelError(nameof(Motorcycle.PhotoFileName), "Le fichier ne semble pas être une image valide.");
-                return null;
+                current.Photo.Data = input.Photo.Data;
+                current.Photo.ContentType = input.Photo.ContentType;
             }
         }
-
-        var fileName = $"{Guid.NewGuid():N}{extension}";
-        if (database.Database.IsNpgsql())
+        try { await database.SaveChangesAsync(cancellationToken); }
+        catch (DbUpdateConcurrencyException)
         {
-            await using var imageData = new MemoryStream();
-            await photo.CopyToAsync(imageData, cancellationToken);
-            motorcycle.Photo = new MotorcyclePhoto { ContentType = mime, Data = imageData.ToArray() };
-            return fileName;
+            ModelState.AddModelError("", "La fiche a changé. Rechargez la page avant de réessayer.");
+            PopulateModels();
+            return View(input);
         }
-
-        var dataDirectory = Environment.GetEnvironmentVariable("MOBI_NARDO_DATA_PATH");
-        dataDirectory = string.IsNullOrWhiteSpace(dataDirectory)
-            ? Path.Combine(environment.ContentRootPath, "App_Data")
-            : Path.GetFullPath(dataDirectory);
-        var uploadDirectory = Path.Combine(dataDirectory, "uploads");
-        Directory.CreateDirectory(uploadDirectory);
-        var destination = Path.Combine(uploadDirectory, fileName);
-        await using var output = System.IO.File.Create(destination);
-        await photo.CopyToAsync(output, cancellationToken);
-        return fileName;
+        TempData["Success"] = "Les informations de la moto ont été mises à jour.";
+        return RedirectToAction(nameof(Index), new { archived = current.IsArchived });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public IActionResult Delete(int id)
+    public async Task<IActionResult> SetArchived(int id, bool archived)
     {
-        var motorcycle = database.Motorcycles.Find(id);
-        if (motorcycle is null) TempData["Error"] = "Moto introuvable.";
-        else if (database.Sales.Any(s => s.MotorcycleId == id)) TempData["Error"] = "Cette moto figure dans l’historique des ventes et ne peut pas être supprimée.";
-        else
+        var motorcycle = await database.Motorcycles.FindAsync(id);
+        if (motorcycle is null) return NotFound();
+        motorcycle.IsArchived = archived;
+        motorcycle.Revision = Guid.NewGuid();
+        try
         {
-            database.Motorcycles.Remove(motorcycle);
-            database.SaveChanges();
-            TempData["Success"] = "La moto a été supprimée.";
+            await database.SaveChangesAsync();
+            TempData["Success"] = archived ? "Moto retirée du catalogue public." : "Moto réintégrée au catalogue.";
         }
-        return RedirectToAction(nameof(Index));
+        catch (DbUpdateConcurrencyException) { TempData["Error"] = "La fiche a changé. Réessayez."; }
+        return RedirectToAction(nameof(Index), new { archived = !archived });
+    }
+
+    private void PopulateModels()
+    {
+        var models = database.ModelesMoto.AsNoTracking().OrderBy(m => m.Marque!.Name).ThenBy(m => m.Name)
+            .Select(m => new { m.Id, Label = m.Marque!.Name + " " + m.Name + " · " + m.EngineCc + " cc" }).ToList();
+        ViewBag.Models = new SelectList(models, "Id", "Label");
+    }
+
+    private void ValidateListing(Moto input, Moto? current = null)
+    {
+        if (!database.ModelesMoto.Any(m => m.Id == input.ModeleMotoId))
+            ModelState.AddModelError(nameof(input.ModeleMotoId), "Sélectionnez un modèle existant.");
+        if (!MotorcycleCategories.Options.Contains(input.Category))
+            ModelState.AddModelError(nameof(input.Category), "Choisissez une catégorie valide.");
+        if (!MotorcycleConditions.Options.Contains(input.Condition))
+            ModelState.AddModelError(nameof(input.Condition), "Choisissez un état valide.");
+        if (input.Condition == MotorcycleConditions.Used && current?.IsLegacyUsedLot != true && input.Stock > 1)
+            ModelState.AddModelError(nameof(input.Stock), "Créez une fiche distincte par moto d’occasion.");
+        if (current is not null &&
+            (input.Condition == MotorcycleConditions.Used || current.Condition == MotorcycleConditions.Used) &&
+            (input.Stock > current.Stock || input.Condition != current.Condition) &&
+            database.Sales.Any(s => s.MotorcycleId == current.Id && !s.IsCancelled))
+            ModelState.AddModelError(nameof(input.Stock), "Une moto d’occasion déjà vendue ne peut pas être remise en stock. Créez une nouvelle fiche pour un autre véhicule.");
+    }
+
+    private async Task AssignPhoto(Moto motorcycle, IFormFile? photo, CancellationToken cancellationToken)
+    {
+        if (photo is null) return;
+        const long maxBytes = 4 * 1024 * 1024;
+        var extension = Path.GetExtension(photo.FileName).ToLowerInvariant();
+        var mime = extension switch { ".jpg" or ".jpeg" => "image/jpeg", ".png" => "image/png", ".webp" => "image/webp", _ => "" };
+        if (photo.Length is < 12 or > maxBytes || mime.Length == 0 || photo.ContentType != mime)
+        {
+            ModelState.AddModelError(nameof(Moto.PhotoFileName), "Choisissez une photo JPG, PNG ou WebP de 4 Mo maximum.");
+            return;
+        }
+
+        await using var image = new MemoryStream();
+        await photo.CopyToAsync(image, cancellationToken);
+        var data = image.ToArray();
+        var valid = mime switch
+        {
+            "image/jpeg" => data.AsSpan().StartsWith(new byte[] { 0xff, 0xd8, 0xff }),
+            "image/png" => data.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
+            _ => data.AsSpan().StartsWith("RIFF"u8) && data.AsSpan(8).StartsWith("WEBP"u8)
+        };
+        if (!valid)
+        {
+            ModelState.AddModelError(nameof(Moto.PhotoFileName), "Le fichier ne semble pas être une image valide.");
+            return;
+        }
+
+        motorcycle.PhotoFileName = $"{Guid.NewGuid():N}{extension}";
+        motorcycle.Photo = new MotorcyclePhoto { ContentType = mime, Data = data };
     }
 }

@@ -1,79 +1,72 @@
 @startuml
-title Diagramme de classes - Moto Mobi Nardo
-skinparam backgroundColor #FFFFFF
+title Moto Mobi Nardo — Diagramme de classes
 skinparam shadowing false
-skinparam defaultFontName Arial
-skinparam defaultFontColor #17231F
-skinparam ArrowColor #17664F
-skinparam class {
-  BackgroundColor #FFFFFF
-  BorderColor #17664F
-  FontColor #17231F
-  ArrowColor #17664F
-}
 
-class Motorcycle {
-  +Id : int
-  +Brand : string
-  +Model : string
-  +Year : int
-  +EngineCc : int
-  +Price : decimal
-  +Stock : int
-  +Description : string
-  +FullName : string <<computed>>
+abstract class Utilisateur {
+  id : String <<Identity>>
+  email : String
+  motDePasseHash : String
+  actif : Boolean
 }
-
-class Customer {
-  +Id : int
-  +FullName : string
-  +Phone : string
-  +Email : string?
-  +Address : string?
+class Administrateur
+class CompteClient {
+  dateInscription : DateTime
 }
-
-class Sale {
-  +Id : int
-  +MotorcycleId : int <<FK>>
-  +CustomerId : int <<FK>>
-  +Quantity : int
-  +SoldAt : DateTime
-  +UnitPrice : decimal
-  +Discount : decimal
-  +IsCancelled : bool
-  +CancelledAt : DateTime?
-  +Total : decimal <<computed>>
-  +Reference : string <<computed>>
-  +InvoiceNumber : string <<computed>>
+class Client {
+  nomComplet : String
+  telephone : String
+  emailContact : String [0..1]
 }
-
-class DashboardViewModel {
-  +MotorcycleCount : int
-  +UnitsInStock : int
-  +CustomerCount : int
-  +Revenue : decimal
-  +RecentSales : List~Sale~
-  +LowStock : List~Motorcycle~
+class TableauDeBordAdmin <<boundary>>
+class TableauDeBordClient <<boundary>>
+class Marque {
+  nom : String
 }
-
-class MotoMobiDbContext {
-  +Motorcycles : DbSet~Motorcycle~
-  +Customers : DbSet~Customer~
-  +Sales : DbSet~Sale~
+class ModeleMoto {
+  nom : String
+  cylindreeCc : Integer
 }
-
-class IdentityUser {
-  +Id : string
-  +UserName : string
-  +Email : string
-  +PasswordHash : string
-  +LockoutEnabled : bool
+class Moto {
+  annee : Integer
+  etat : String
+  kilometrage : Integer [0..1]
+  prixAffiche : Decimal
+  quantiteStock : Integer
+  photo : String [0..1]
+  description : String
 }
-
-Motorcycle "1" <-- "0..*" Sale : motorcycleId
-Customer "1" <-- "0..*" Sale : customerId
-MotoMobiDbContext ..> Motorcycle : persiste
-MotoMobiDbContext ..> Customer : persiste
-MotoMobiDbContext ..> Sale : persiste
-MotoMobiDbContext ..> IdentityUser : authentifie
+class DemandeClient {
+  nom : String
+  telephone : String
+  email : String [0..1]
+  motif : String
+  message : String [0..1]
+  dateCreation : DateTime
+  consentement : Boolean
+  statut : String
+  notesInternes : String [0..1]
+}
+class Vente {
+  dateVente : DateTime
+  quantite : Integer
+  prixUnitaireVendu : Decimal
+  factureHistorique : JSON
+}
+Utilisateur <|-- Administrateur
+Utilisateur <|-- CompteClient
+CompteClient "0..1" -- "1" Client
+CompteClient "0..*" -- "0..*" Moto : favoris
+Marque "1" -- "0..*" ModeleMoto
+ModeleMoto "1" -- "0..*" Moto
+Client "1" -- "0..*" Vente
+Client "0..1" -- "0..*" DemandeClient
+Moto "1" -- "0..*" Vente
+Moto "0..1" -- "0..*" DemandeClient
+Administrateur ..> TableauDeBordAdmin
+Administrateur ..> Moto
+Administrateur ..> Client
+Administrateur ..> CompteClient
+Administrateur ..> Vente
+Administrateur ..> DemandeClient
+CompteClient ..> TableauDeBordClient
 @enduml

@@ -1,0 +1,30 @@
+@model IReadOnlyList<ClientPurchaseRow>
+@{ ViewData["Title"] = "Mes achats"; }
+@if (Model.Count == 0)
+{
+    <section class="panel empty-state"><h2>Aucun achat rattaché</h2><p>Vos factures apparaîtront après l’enregistrement de vos achats par la concession.</p>
+        <a asp-action="Profile" class="btn btn-light">Rattacher un ancien achat</a>
+    </section>
+}
+else
+{
+    <section class="panel list-panel">
+        <div class="table-responsive" tabindex="0" role="region" aria-label="Historique de vos achats">
+            <table class="table app-table">
+                <thead><tr><th scope="col">Moto</th><th scope="col">Date</th><th scope="col">Quantité</th><th scope="col">Total</th><th scope="col">Facture</th></tr></thead>
+                <tbody>
+                @foreach (var purchase in Model)
+                {
+                    <tr>
+                        <td><strong>@purchase.Motorcycle</strong></td><td>@purchase.Date.ToString("dd/MM/yyyy")</td><td>@purchase.Quantity</td>
+                        <td class="amount">@purchase.Total.ToString("N2") @purchase.Currency</td>
+                        <td><a class="action-link" asp-controller="Sales" asp-action="DownloadInvoice" asp-route-id="@purchase.Id" aria-label="Télécharger @purchase.InvoiceNumber">PDF · @purchase.InvoiceNumber</a>
+                            @if (purchase.IsCancelled) { <span class="status-cancelled">Annulée</span> }
+                        </td>
+                    </tr>
+                }
+                </tbody>
+            </table>
+        </div>
+    </section>
+}

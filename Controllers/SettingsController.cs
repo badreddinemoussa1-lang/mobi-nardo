@@ -45,12 +45,15 @@ public sealed class SettingsController(MotoMobiDbContext database, IConfiguratio
         profile.InstagramUrl = Clean(input.InstagramUrl);
         profile.TikTokUrl = Clean(input.TikTokUrl);
         profile.FacebookUrl = Clean(input.FacebookUrl);
-        profile.OfficialWebsiteUrl = Clean(input.OfficialWebsiteUrl);
-        profile.LiveCatalogUrl = Clean(input.LiveCatalogUrl);
         profile.Currency = input.Currency.Trim();
+        profile.FiscalIdentifier = Clean(input.FiscalIdentifier) ?? "";
+        profile.ProfessionalTaxNumber = Clean(input.ProfessionalTaxNumber) ?? "";
+        profile.Ice = Clean(input.Ice) ?? "";
+        profile.CommercialRegister = Clean(input.CommercialRegister) ?? "";
+        profile.TaxRegime = Clean(input.TaxRegime) ?? "";
         await database.SaveChangesAsync(cancellationToken);
 
-        TempData["Success"] = "Le profil du showroom a été mis à jour.";
+        TempData["Success"] = "Les coordonnées de la concession ont été mises à jour.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -65,8 +68,6 @@ public sealed class SettingsController(MotoMobiDbContext database, IConfiguratio
             (nameof(input.InstagramUrl), input.InstagramUrl),
             (nameof(input.TikTokUrl), input.TikTokUrl),
             (nameof(input.FacebookUrl), input.FacebookUrl),
-            (nameof(input.OfficialWebsiteUrl), input.OfficialWebsiteUrl),
-            (nameof(input.LiveCatalogUrl), input.LiveCatalogUrl)
         };
 
         foreach (var field in fields)

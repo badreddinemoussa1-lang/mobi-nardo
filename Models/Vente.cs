@@ -2,7 +2,7 @@ using System.ComponentModel.DataAnnotations;
 
 namespace MotoMobiNardo.Models;
 
-public class Sale
+public class Vente
 {
     public int Id { get; set; }
     public int MotorcycleId { get; set; }
@@ -24,6 +24,7 @@ public class Sale
     public decimal Discount { get; set; }
 
     public decimal UnitPrice { get; set; }
+    public string? InvoiceSnapshotJson { get; set; }
     public bool IsCancelled { get; set; }
     public DateTime? CancelledAt { get; set; }
     public decimal Total => Math.Max(0, UnitPrice * Quantity - Discount);

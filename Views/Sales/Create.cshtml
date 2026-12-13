@@ -1,4 +1,4 @@
-@model MotoMobiNardo.Models.Sale
+@model MotoMobiNardo.Models.Vente
 @{ ViewData["Title"] = "Nouvelle vente"; ViewData["PageHeading"] = "Nouvelle vente"; }
 <p class="page-intro">Choisissez la moto et le client. Le stock sera mis à jour automatiquement.</p>
 <section class="panel form-panel"><form asp-action="Create" method="post">
@@ -8,7 +8,6 @@
     <div class="form-grid">
         <div class="field full-field"><label asp-for="MotorcycleId">Moto</label><select asp-for="MotorcycleId" asp-items="ViewBag.Motorcycles"><option value="">Sélectionner une moto en stock</option></select><span asp-validation-for="MotorcycleId"></span></div>
         <div class="field full-field"><label asp-for="CustomerId">Client</label><select asp-for="CustomerId" asp-items="ViewBag.Customers"><option value="">Sélectionner un client</option></select><span asp-validation-for="CustomerId"></span></div>
-        <div class="field"><label asp-for="Channel"></label><select asp-for="Channel" asp-items="ViewBag.Channels"></select><span asp-validation-for="Channel"></span></div>
         <div class="field"><label asp-for="Channel"></label><select asp-for="Channel" asp-items="ViewBag.Channels"></select><span asp-validation-for="Channel"></span></div>
         <div class="field"><label asp-for="Quantity"></label><input asp-for="Quantity" type="number" min="1" /><span asp-validation-for="Quantity"></span></div>
         <div class="field"><label asp-for="SoldAt"></label><input asp-for="SoldAt" type="date" /><span asp-validation-for="SoldAt"></span></div>
