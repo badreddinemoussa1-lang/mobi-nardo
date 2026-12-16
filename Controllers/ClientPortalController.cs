@@ -10,8 +10,7 @@ namespace MotoMobiNardo.Controllers;
 
 [Authorize(Roles = AccountRoles.Customer)]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class ClientPortalController(MotoMobiDbContext database, UserManager<Utilisateur> users,
-    SignInManager<Utilisateur> signInManager) : Controller
+public sealed class ClientPortalController(MotoMobiDbContext database, UserManager<Utilisateur> users) : Controller
 {
     [HttpGet]
     public async Task<IActionResult> Index()
@@ -109,26 +108,6 @@ public sealed class ClientPortalController(MotoMobiDbContext database, UserManag
             return View(input);
         }
         TempData["Success"] = "Vos coordonnées ont été mises à jour.";
-        return RedirectToAction(nameof(Profile));
-    }
-
-    [HttpGet]
-    public IActionResult Password() => View(new PasswordInput());
-
-    [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Password(PasswordInput input)
-    {
-        if (!ModelState.IsValid) return View(input);
-        var account = await AccountAsync();
-        var result = await users.ChangePasswordAsync(account, input.CurrentPassword, input.NewPassword);
-        if (!result.Succeeded)
-        {
-            foreach (var error in result.Errors) ModelState.AddModelError("", error.Description);
-            return View(input);
-        }
-
-        await signInManager.RefreshSignInAsync(account);
-        TempData["Success"] = "Votre mot de passe a été modifié.";
         return RedirectToAction(nameof(Profile));
     }
 
