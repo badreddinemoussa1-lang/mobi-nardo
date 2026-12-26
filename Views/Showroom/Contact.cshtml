@@ -1,0 +1,45 @@
+@model PublicContactViewModel
+@{
+    Layout = "_PublicLayout";
+    ViewData["Title"] = "Contact";
+    var phone = Model.Business.Phone;
+    var whatsappDigits = Model.WhatsAppDigits;
+    var hasWhatsapp = whatsappDigits.Length > 0;
+}
+<section class="contact-section dark-surface" id="contact"><div class="contact-inner section-wrap"><div class="contact-copy"><span class="eyebrow eyebrow-line">Contact</span><h1>Parlons de <em>votre moto.</em></h1><p>Parlez-nous de la moto que vous cherchez. On vous répond directement depuis @Model.Business.City.</p><div class="contact-actions">
+    @if (hasWhatsapp) { <a class="button button-orange" href="https://wa.me/@whatsappDigits?text=@Uri.EscapeDataString("Bonjour, je souhaite en savoir plus sur votre stock de motos.")" target="_blank" rel="noopener noreferrer">Écrire sur WhatsApp <span aria-hidden="true">↗</span></a> }
+    @if (!string.IsNullOrWhiteSpace(phone)) { <a class="contact-detail" href="tel:@phone">TÉLÉPHONE <strong>@phone</strong></a> }
+    @if (!string.IsNullOrWhiteSpace(Model.Business.Address)) { <div class="contact-detail">NOUS TROUVER <strong>@Model.Business.Address</strong></div> }
+    @if (!string.IsNullOrWhiteSpace(Model.Business.OpeningHours)) { <div class="contact-detail">HORAIRES <strong>@Model.Business.OpeningHours</strong></div> }
+    @if (!string.IsNullOrWhiteSpace(Model.Business.GoogleMapsUrl)) { <a class="contact-detail" href="@Model.Business.GoogleMapsUrl" target="_blank" rel="noopener noreferrer">ITINÉRAIRE <strong>Ouvrir dans Google Maps ↗</strong></a> }
+    @if (!string.IsNullOrWhiteSpace(Model.Business.Email)) { <a class="contact-detail" href="mailto:@Model.Business.Email">E-MAIL <strong>@Model.Business.Email</strong></a> }
+    @if (!hasWhatsapp && string.IsNullOrWhiteSpace(phone) && string.IsNullOrWhiteSpace(Model.Business.Email)) { <p class="contact-config">Les coordonnées du showroom sont à configurer dans le profil de l’entreprise.</p> }
+</div></div><div class="contact-form-wrap" id="contact-form" tabindex="-1" data-return-focus="@(Model.InquirySent || !ViewData.ModelState.IsValid ? "true" : null)">
+    @if (Model.InquirySent) { <div class="inquiry-success" role="status"><strong>Merci, votre demande est bien reçue.</strong><span>L’équipe vous recontactera au numéro indiqué. Aucun message ne sera envoyé sans votre demande.</span></div> }
+    <form asp-route="SubmitPublicInquiry" method="post" class="customer-inquiry-form">
+        @Html.AntiForgeryToken()
+        <h2>Être recontacté</h2><p>Une demande suffit pour vérifier le stock, demander un prix ou organiser une visite.</p>
+        <div asp-validation-summary="All" class="inquiry-errors"></div>
+        <div class="inquiry-fields">
+        @if (Model.IsCustomer)
+        {
+            <div class="inquiry-account-contact"><strong>@Model.Inquiry.Name</strong><span>@Model.Inquiry.Phone @Model.Inquiry.Email</span>
+                <a asp-controller="ClientPortal" asp-action="Profile">Modifier mes coordonnées</a>
+            </div>
+        }
+        else
+        {
+        <label>Nom complet<input asp-for="Inquiry.Name" autocomplete="name" required maxlength="100" aria-describedby="inquiry-name-error" /><span id="inquiry-name-error" asp-validation-for="Inquiry.Name"></span></label>
+        <label>Téléphone / WhatsApp<input asp-for="Inquiry.Phone" type="tel" autocomplete="tel" placeholder="+212 6…" required maxlength="24" aria-describedby="inquiry-phone-error" /><span id="inquiry-phone-error" asp-validation-for="Inquiry.Phone"></span></label>
+        <label>E-mail <small>(facultatif)</small><input asp-for="Inquiry.Email" type="email" autocomplete="email" maxlength="254" aria-describedby="inquiry-email-error" /><span id="inquiry-email-error" asp-validation-for="Inquiry.Email"></span></label>
+        }
+        <label>Votre demande<select asp-for="Inquiry.Type" aria-describedby="inquiry-type-error"><option value="Disponibilité">Vérifier la disponibilité</option><option value="Prix / devis">Demander un prix / devis</option><option value="Rappel">Être rappelé</option><option value="Visite showroom">Organiser une visite</option><option value="Financement">Demander des informations de financement</option><option value="Demande de réservation">Demander une réservation (à confirmer par l’équipe)</option></select><span id="inquiry-type-error" asp-validation-for="Inquiry.Type"></span></label>
+        <label>Moto concernée<select asp-for="Inquiry.MotorcycleId" aria-describedby="inquiry-motorcycle-error"><option value="">Je ne sais pas encore</option>@foreach (var bike in Model.InquiryOptions) { <option value="@bike.Id">@bike.Brand @bike.Model · @bike.Price.ToString("N0") @Model.Business.Currency</option> }</select><span id="inquiry-motorcycle-error" asp-validation-for="Inquiry.MotorcycleId"></span></label>
+        <label class="inquiry-message">Message <small>(facultatif)</small><textarea asp-for="Inquiry.Message" rows="3" maxlength="1200" placeholder="Précisez vos questions ou vos disponibilités." aria-describedby="inquiry-message-error"></textarea><span id="inquiry-message-error" asp-validation-for="Inquiry.Message"></span></label>
+        </div>
+        <label class="inquiry-consent"><input asp-for="Inquiry.ConsentToContact" type="checkbox" required aria-describedby="inquiry-consent-error" /><span>J’accepte d’être recontacté au sujet de cette demande.</span></label><span id="inquiry-consent-error" asp-validation-for="Inquiry.ConsentToContact"></span>
+        <div class="inquiry-trap" aria-hidden="true"><label>Site web<input asp-for="Inquiry.Website" tabindex="-1" autocomplete="off" /></label></div>
+        <button class="button button-orange" type="submit">Envoyer ma demande <span aria-hidden="true">↗</span></button>
+        <small class="inquiry-privacy">Vos coordonnées sont utilisées uniquement pour répondre à cette demande.</small>
+    </form>
+</div></div></section>

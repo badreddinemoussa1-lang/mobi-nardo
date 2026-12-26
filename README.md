@@ -6,7 +6,7 @@ Application ASP.NET Core MVC (.NET 10) de gestion d’une concession moto à Bou
 
 Lancez `dotnet run` depuis le dossier du projet. Ouvrez l’adresse indiquée par .NET.
 
-- Le catalogue public est disponible à `/`. Les visiteurs peuvent filtrer le stock et envoyer une demande, avec ou sans moto et avec ou sans compte. Les données publiques sont également disponibles via `GET /api/motos` et `GET /api/motos/{id}`.
+- Le site public s’ouvre à `/`. Le stock se filtre dans `/motos`, et les demandes s’envoient depuis `/contact`, avec ou sans moto et avec ou sans compte. Les données publiques sont également disponibles via `GET /api/motos` et `GET /api/motos/{id}`.
 - `/Account/Register` crée un compte client. `/Account/Login` ouvre l’espace correspondant au type de compte. Le client retrouve ses favoris, demandes, achats et factures dans **Mon espace**.
 - Pour une nouvelle installation, créez le premier administrateur à `/Account/Setup`. En production, cette page exige la clé configurée par `MOBI_NARDO_BOOTSTRAP_KEY`. Les administrateurs existants conservent leurs identifiants.
 

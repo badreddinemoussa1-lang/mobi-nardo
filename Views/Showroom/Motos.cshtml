@@ -1,0 +1,79 @@
+@model PublicCatalogViewModel
+@{
+    Layout = "_PublicLayout";
+    ViewData["Title"] = "Les motos";
+    var hasFilters = Model.Filters.HasFilters;
+    var phone = Model.Business.Phone;
+    var whatsappDigits = Model.WhatsAppDigits;
+    var hasWhatsapp = whatsappDigits.Length > 0;
+}
+<section class="stock-section section-wrap" id="stock">
+    @if (TempData["Success"] is string success) { <p class="inquiry-success" role="status">@success</p> }
+    @if (!ViewData.ModelState.IsValid && Context.Request.Method == "GET") { <p class="inquiry-errors" role="alert">Vérifiez les valeurs des filtres du catalogue.</p> }
+    <div class="section-heading">
+        <div><span class="eyebrow eyebrow-line">Le catalogue</span><h1>Les motos <em>en stock.</em></h1></div>
+        <div class="stock-total"><strong>@Model.Motorcycles.Count</strong><span>@(hasFilters ? (Model.Motorcycles.Count == 1 ? "Résultat" : "Résultats") : (Model.Motorcycles.Count == 1 ? "Moto disponible" : "Motos disponibles"))</span></div>
+    </div>
+    <form class="filter-bar" method="get" asp-controller="Showroom" asp-action="Motos" aria-label="Filtres du catalogue">
+        <label class="filter-search"><span>RECHERCHE</span><input name="search" value="@Model.Filters.Search" placeholder="Marque ou modèle" aria-label="Rechercher une moto" /></label>
+        <label><span>MARQUE</span><select name="brand"><option value="">Toutes les marques</option>@foreach(var brand in Model.Brands){<option value="@brand" selected="@(brand == Model.Filters.Brand)">@brand</option>}</select></label>
+        <label><span>MODÈLE</span><select name="modelId"><option value="">Tous les modèles</option>@foreach (var item in Model.Models) { <option value="@item.Id" selected="@(item.Id == Model.Filters.ModelId)">@item.Marque?.Name @item.Name · @item.EngineCc cc</option> }</select></label>
+        <label><span>ANNÉE</span><select name="year"><option value="">Toutes les années</option>@foreach(var year in Model.Years){<option value="@year" selected="@(year == Model.Filters.Year)">@year</option>}</select></label>
+        <label><span>CYLINDRÉE MIN.</span><select name="minCc"><option value="">Toutes</option>@foreach(var cc in new[]{50,125,250,400,600,800,1000}){<option value="@cc" selected="@(cc == Model.Filters.MinCc)">@cc cc+</option>}</select></label>
+        <label class="price-filter"><span>PRIX MIN. (@Model.Business.Currency)</span><input name="minPrice" value="@(Model.Filters.MinPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture))" type="number" min="0" step="any" inputmode="numeric" placeholder="Sans minimum" /></label>
+        <label class="price-filter"><span>PRIX MAX. (@Model.Business.Currency)</span><input name="maxPrice" value="@(Model.Filters.MaxPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture))" type="number" min="0" step="any" inputmode="numeric" placeholder="Sans limite" /></label>
+        <div class="filter-actions"><button class="button button-orange" type="submit">Filtrer <span aria-hidden="true">↗</span></button></div>
+        @if (hasFilters) { <a class="clear-filters" asp-controller="Showroom" asp-action="Motos">Effacer les filtres</a> }
+    </form>
+    @if (Model.Motorcycles.Count == 0)
+    {
+        <div class="empty-state">
+            <h2>@(hasFilters ? "Aucune moto ne correspond." : "Le prochain arrivage se prépare.")</h2>
+            <p>@(hasFilters ? "Modifiez les filtres pour élargir votre recherche." : "Contactez l’équipe pour connaître les prochains arrivages.")</p>
+            @if (hasFilters) { <a class="button button-outline" asp-controller="Showroom" asp-action="Motos">Voir tout le stock</a> }
+            else if (hasWhatsapp) { <a class="button button-orange" href="https://wa.me/@whatsappDigits?text=@Uri.EscapeDataString("Bonjour, je cherche une moto. Pouvez-vous me conseiller ?")" target="_blank" rel="noopener noreferrer">Demander conseil <span aria-hidden="true">↗</span></a> }
+        </div>
+    }
+    else
+    {
+        <div class="bike-grid">
+        @foreach (var bike in Model.Motorcycles)
+        {
+            var bikeMessage = Uri.EscapeDataString($"Bonjour, je suis intéressé(e) par la {bike.Brand} {bike.Model} ({bike.Year}) affichée sur votre site.");
+            <article class="bike-card">
+                <div class="bike-visual dark-surface">
+                    @if (!string.IsNullOrWhiteSpace(bike.PhotoFileName))
+                    {
+                        <img class="bike-photo" src="@Url.Action("Photo", "Media", new { id = bike.Id })" alt="@bike.Brand @bike.Model, @bike.Year" loading="lazy" decoding="async" />
+                    }
+                    <span class="available">En stock</span>
+                    <span class="bike-visual-type">@bike.Category · @bike.Condition</span>
+                    <span class="photo-placeholder">Photo à venir</span>
+                </div>
+                <div class="bike-info">
+                    <span class="bike-brand">@bike.Brand</span>
+                    <h2>@bike.Model</h2>
+                    @if (User.IsInRole(AccountRoles.Customer))
+                    {
+                        var saved = Model.Favorites.Contains(bike.Id);
+                        <form class="favorite-control" asp-controller="ClientPortal" asp-action="SetFavorite" asp-route-id="@bike.Id" method="post">
+                            <input type="hidden" name="saved" value="@((!saved).ToString().ToLowerInvariant())" />
+                            <input type="hidden" name="returnUrl" value="@($"{Context.Request.Path}{Context.Request.QueryString}#stock")" />
+                            <button class="button button-outline" type="submit" aria-label="@(saved ? $"Retirer {bike.Model} des favoris" : $"Ajouter {bike.Model} aux favoris")"><span aria-hidden="true">@(saved ? "♥" : "♡")</span>@(saved ? "Dans mes favoris" : "Ajouter aux favoris")</button>
+                        </form>
+                    }
+                    <ul class="bike-specs" aria-label="Caractéristiques"><li>@bike.EngineCc cc</li><li>@bike.Year</li>@if (bike.MileageKm is int mileage) { <li>@mileage.ToString("N0") km</li> }</ul>
+                    @if (!string.IsNullOrWhiteSpace(bike.Description)) { <p class="description">@bike.Description</p> }
+                    <div class="bike-bottom"><div class="price">@bike.Price.ToString("N0") <small>@Model.Business.Currency</small></div>
+                @if (hasWhatsapp) { <a class="button button-tonal card-cta" href="https://wa.me/@whatsappDigits?text=@bikeMessage" target="_blank" rel="noopener noreferrer">Demander détails <span aria-hidden="true">↗</span></a> }
+                else if (!string.IsNullOrWhiteSpace(phone)) { <a class="button button-tonal card-cta" href="tel:@phone">Appeler <span aria-hidden="true">↗</span></a> }
+                else if (!string.IsNullOrWhiteSpace(Model.Business.Email)) { <a class="button button-tonal card-cta" href="mailto:@Model.Business.Email?subject=@Uri.EscapeDataString($"Moto {bike.Brand} {bike.Model}")">Écrire <span aria-hidden="true">↗</span></a> }
+                else { <a class="button button-outline card-cta" asp-action="Contact">Contacter l’équipe <span aria-hidden="true">↗</span></a> }
+                <a class="button button-outline card-cta" asp-action="Contact" asp-route-motorcycleId="@bike.Id" asp-fragment="contact-form">Envoyer une demande</a>
+                </div></div>
+            </article>
+        }
+        </div>
+    }
+    <p class="stock-disclaimer">Prix, disponibilité et caractéristiques à confirmer directement auprès de notre équipe.</p>
+</section>

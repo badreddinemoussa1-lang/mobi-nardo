@@ -14,10 +14,50 @@ public class ShowroomController(MotoMobiDbContext database, IConfiguration confi
     [HttpGet]
     public async Task<IActionResult> Index([FromQuery] CatalogFilters filters, int? motorcycleId)
     {
+        if (motorcycleId.HasValue)
+            return RedirectToAction(nameof(Contact), null, new { motorcycleId }, "contact-form");
+        if (filters.HasFilters || !ModelState.IsValid)
+            return LocalRedirect(Url.Action(nameof(Motos)) + Request.QueryString);
+
+        var featured = await Filter(new CatalogFilters()).FirstOrDefaultAsync();
+        return View(new PublicHomeViewModel(await BusinessAsync(), IsDemo, featured));
+    }
+
+    [HttpGet("/motos")]
+    public async Task<IActionResult> Motos([FromQuery] CatalogFilters filters)
+    {
+        var available = Available();
+        var models = await database.ModelesMoto.Include(m => m.Marque).AsNoTracking()
+            .Where(m => available.Any(b => b.ModeleMotoId == m.Id))
+            .OrderBy(m => m.Marque!.Name).ThenBy(m => m.Name).ThenBy(m => m.EngineCc).ToListAsync();
+
+        var accountId = User.IsInRole(AccountRoles.Customer) ? User.FindFirstValue(ClaimTypes.NameIdentifier) : null;
+        if (accountId is not null) Response.Headers.CacheControl = "no-store";
+
+        return View(new PublicCatalogViewModel(await BusinessAsync(), IsDemo, filters)
+        {
+            Motorcycles = await Filter(filters).ToListAsync(),
+            Models = models,
+            Brands = models.Select(m => m.Marque!.Name).Distinct().ToList(),
+            Years = await available.Select(m => m.Year).Distinct().OrderByDescending(x => x).ToListAsync(),
+            Favorites = accountId is null ? new HashSet<int>() :
+                (await database.Favorites.Where(f => f.AccountId == accountId).Select(f => f.MotorcycleId).ToListAsync()).ToHashSet()
+        });
+    }
+
+    [HttpGet("/le-showroom")]
+    public async Task<IActionResult> About() => View(new PublicPageViewModel(await BusinessAsync(), IsDemo));
+
+    [HttpGet("/services")]
+    public async Task<IActionResult> Services() => View(new PublicPageViewModel(await BusinessAsync(), IsDemo));
+
+    [HttpGet("/contact")]
+    public async Task<IActionResult> Contact(int? motorcycleId)
+    {
         var account = await CustomerAsync();
         var inquiry = new CustomerInquiryInput { MotorcycleId = motorcycleId };
         if (account is not null) PopulateContact(inquiry, account.Client);
-        return await BuildCatalog(filters, inquiry, account);
+        return await BuildContact(inquiry, account);
     }
 
     [HttpGet("/api/motos")]
@@ -35,7 +75,9 @@ public class ShowroomController(MotoMobiDbContext database, IConfiguration confi
         return motorcycle is null ? NotFound() : Json(PublicMotorcycle(motorcycle));
     }
 
-    [HttpPost, ValidateAntiForgeryToken, EnableRateLimiting("customer-inquiries")]
+    [HttpPost("/contact", Name = "SubmitPublicInquiry")]
+    [HttpPost("/Showroom/SubmitInquiry")]
+    [ValidateAntiForgeryToken, EnableRateLimiting("customer-inquiries")]
     public async Task<IActionResult> SubmitInquiry([FromForm(Name = "Inquiry")] CustomerInquiryInput input, CancellationToken cancellationToken)
     {
         const string prefix = "Inquiry.";
@@ -43,7 +85,7 @@ public class ShowroomController(MotoMobiDbContext database, IConfiguration confi
         if (!string.IsNullOrWhiteSpace(input.Website))
         {
             TempData["InquirySent"] = true;
-            return RedirectToAction(nameof(Index), null, null, "contact-form");
+            return RedirectToAction(nameof(Contact), null, null, "contact-form");
         }
 
         if (account is not null)
@@ -60,7 +102,7 @@ public class ShowroomController(MotoMobiDbContext database, IConfiguration confi
         if (!input.ConsentToContact)
             ModelState.AddModelError(prefix + nameof(input.ConsentToContact), "Votre accord est requis pour traiter la demande.");
 
-        if (!ModelState.IsValid) return await BuildCatalog(new CatalogFilters(), input, account);
+        if (!ModelState.IsValid) return await BuildContact(input, account);
 
         database.CustomerInquiries.Add(new DemandeClient
         {
@@ -80,7 +122,7 @@ public class ShowroomController(MotoMobiDbContext database, IConfiguration confi
             return RedirectToAction("Requests", "ClientPortal");
         }
         TempData["InquirySent"] = true;
-        return RedirectToAction(nameof(Index), null, null, "contact-form");
+        return RedirectToAction(nameof(Contact), null, null, "contact-form");
     }
 
     private IQueryable<Moto> Available() => database.Catalog.AsNoTracking().Where(m => !m.IsArchived && m.Stock > 0);
@@ -106,34 +148,23 @@ public class ShowroomController(MotoMobiDbContext database, IConfiguration confi
         return motorcycles.OrderBy(m => m.Modele!.Marque!.Name).ThenBy(m => m.Modele!.Name).ThenBy(m => m.Id);
     }
 
-    private async Task<IActionResult> BuildCatalog(CatalogFilters filters, CustomerInquiryInput inquiry, CompteClient? account)
+    private async Task<IActionResult> BuildContact(CustomerInquiryInput inquiry, CompteClient? account)
     {
-        var available = Available();
-        var models = await database.ModelesMoto.Include(m => m.Marque).AsNoTracking()
-            .Where(m => available.Any(b => b.ModeleMotoId == m.Id))
-            .OrderBy(m => m.Marque!.Name).ThenBy(m => m.Name).ThenBy(m => m.EngineCc).ToListAsync();
-
         if (account is not null)
             Response.Headers.CacheControl = "no-store";
 
-        return View(nameof(Index), new PublicCatalogViewModel
-        {
-            Business = await database.BusinessProfiles.AsNoTracking().SingleOrDefaultAsync()
-                ?? configuration.GetSection("BusinessProfile").Get<BusinessProfile>() ?? new BusinessProfile(),
-            IsDemo = string.Equals(configuration["MOBI_NARDO_DEMO_MODE"], "true", StringComparison.OrdinalIgnoreCase),
-            IsCustomer = account is not null,
-            Inquiry = inquiry,
-            InquirySent = TempData["InquirySent"] is true,
-            Motorcycles = await Filter(filters).ToListAsync(),
-            InquiryOptions = await available.OrderBy(m => m.Modele!.Marque!.Name).ThenBy(m => m.Modele!.Name).ToListAsync(),
-            Models = models,
-            Brands = models.Select(m => m.Marque!.Name).Distinct().ToList(),
-            Years = await available.Select(m => m.Year).Distinct().OrderByDescending(x => x).ToListAsync(),
-            Favorites = account is null ? new HashSet<int>() :
-                (await database.Favorites.Where(f => f.AccountId == account.Id).Select(f => f.MotorcycleId).ToListAsync()).ToHashSet(),
-            Filters = filters
-        });
+        var motorcycles = await Filter(new CatalogFilters()).ToListAsync();
+        if (inquiry.MotorcycleId is int id && !motorcycles.Any(m => m.Id == id) && ModelState.IsValid)
+            ModelState.AddModelError("Inquiry.MotorcycleId", "Cette moto n’est plus disponible. Choisissez-en une autre.");
+
+        return View(nameof(Contact), new PublicContactViewModel(await BusinessAsync(), IsDemo, inquiry,
+            TempData["InquirySent"] is true, account is not null, motorcycles));
     }
+
+    private bool IsDemo => string.Equals(configuration["MOBI_NARDO_DEMO_MODE"], "true", StringComparison.OrdinalIgnoreCase);
+
+    private async Task<BusinessProfile> BusinessAsync() => await database.BusinessProfiles.AsNoTracking().SingleOrDefaultAsync()
+        ?? configuration.GetSection("BusinessProfile").Get<BusinessProfile>() ?? new BusinessProfile();
 
     private Task<CompteClient?> CustomerAsync() => User.IsInRole(AccountRoles.Customer)
         ? database.Users.OfType<CompteClient>().Include(c => c.Client).AsNoTracking()

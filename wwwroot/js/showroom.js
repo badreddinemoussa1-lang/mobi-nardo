@@ -16,19 +16,6 @@
             if (open) menu.querySelector('a').focus();
         });
 
-        menu.addEventListener('click', event => {
-            const link = event.target.closest('a');
-            if (!link || toggle.offsetWidth === 0) return;
-            setMenu(false);
-            if (link.hash && link.pathname === location.pathname) {
-                const section = document.getElementById(link.hash.slice(1));
-                if (section) {
-                    section.tabIndex = -1;
-                    section.focus({ preventScroll: true });
-                }
-            }
-        });
-
         document.addEventListener('keydown', event => {
             if (event.key === 'Escape' && toggle.getAttribute('aria-expanded') === 'true') {
                 setMenu(false);

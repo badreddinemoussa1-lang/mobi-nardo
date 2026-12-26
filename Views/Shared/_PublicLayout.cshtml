@@ -1,0 +1,60 @@
+@model PublicPageViewModel
+@{
+    var page = ViewContext.RouteData.Values["action"]?.ToString();
+    if (page == "SubmitInquiry") page = "Contact";
+    var whatsappDigits = Model.WhatsAppDigits;
+    var hasWhatsapp = whatsappDigits.Length > 0;
+    var primaryColor = System.Text.RegularExpressions.Regex.IsMatch(Model.Business.PrimaryColor ?? "", "^#[0-9A-Fa-f]{6}$") ? Model.Business.PrimaryColor : "#ff6b00";
+    var secondaryColor = System.Text.RegularExpressions.Regex.IsMatch(Model.Business.SecondaryColor ?? "", "^#[0-9A-Fa-f]{6}$") ? Model.Business.SecondaryColor : "#080808";
+    var brandStyle = $"--brand-primary:{primaryColor};--brand-secondary:{secondaryColor}";
+}
+<!doctype html>
+<html lang="fr">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#080808" />
+    <meta name="description" content="Découvrez les motos disponibles chez @Model.Business.Name à @Model.Business.City. Une sélection soignée, un contact direct, sans détour." />
+    <meta property="og:title" content="@ViewData["Title"] · @Model.Business.Name" />
+    <meta property="og:description" content="Votre prochaine moto vous attend à @Model.Business.City." />
+    <meta property="og:type" content="website" />
+    <title>@ViewData["Title"] · @Model.Business.Name</title>
+    <link rel="stylesheet" href="~/css/material.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/showroom.css" asp-append-version="true" />
+</head>
+<body class="showroom-page" style="@brandStyle">
+    <a class="skip-link" href="#main-content">Passer au contenu</a>
+    <header class="site-header">
+        <div class="header-inner section-wrap">
+            <a class="brand" asp-controller="Showroom" asp-action="Index" aria-label="@Model.Business.Name, accueil">
+                @if (!string.IsNullOrWhiteSpace(Model.Business.LogoUrl)) { <img class="brand-logo" src="@Model.Business.LogoUrl" alt="" /> }
+                else { <span class="brand-mark" aria-hidden="true">MN</span> }
+                <span class="brand-name">@Model.Business.Name<small>@Model.Business.City · Maroc</small></span>
+            </a>
+            <nav class="site-nav" id="site-nav" aria-label="Navigation principale">
+                <a asp-controller="Showroom" asp-action="Index" aria-current="@(page == "Index" ? "page" : null)">Accueil</a>
+                <a asp-controller="Showroom" asp-action="Motos" aria-current="@(page == "Motos" ? "page" : null)">Les motos</a>
+                <a asp-controller="Showroom" asp-action="About" aria-current="@(page == "About" ? "page" : null)">Le showroom</a>
+                <a asp-controller="Showroom" asp-action="Services" aria-current="@(page == "Services" ? "page" : null)">Services</a>
+                <a asp-controller="Showroom" asp-action="Contact" aria-current="@(page == "Contact" ? "page" : null)">Contact</a>
+                @if (User.IsInRole(AccountRoles.Admin)) { <a asp-controller="Home" asp-action="Index">Gestion</a> }
+                else if (User.IsInRole(AccountRoles.Customer)) { <a asp-controller="ClientPortal" asp-action="Index">Mon espace</a> }
+                else { <a class="mobile-account-link" asp-controller="Account" asp-action="Login">Connexion</a><a asp-controller="Account" asp-action="Register">Créer un compte</a> }
+            </nav>
+            <div class="header-actions">
+                @if (User.IsInRole(AccountRoles.Customer)) { <a class="button button-inverse" asp-controller="ClientPortal" asp-action="Index">Mon espace <span aria-hidden="true">↗</span></a> }
+                else if (User.Identity?.IsAuthenticated != true) { <a class="button button-inverse" asp-controller="Account" asp-action="Login">Connexion <span aria-hidden="true">↗</span></a> }
+                <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Ouvrir le menu"><span aria-hidden="true">☰</span></button>
+            </div>
+        </div>
+    </header>
+
+    @if (Model.IsDemo) { <div class="public-demo-banner">Démonstration · Motos, prix et demandes fictifs.</div> }
+
+    <main id="main-content" tabindex="-1">
+        @RenderBody()
+    </main>
+    <footer class="site-footer"><a class="brand" asp-controller="Showroom" asp-action="Index">@if (!string.IsNullOrWhiteSpace(Model.Business.LogoUrl)) { <img class="brand-logo" src="@Model.Business.LogoUrl" alt="" /> } else { <span class="brand-mark" aria-hidden="true">MN</span> }<span class="brand-name">@Model.Business.Name<small>@Model.Business.City · MAROC</small></span></a><span>© @DateTime.Today.Year @Model.Business.Name</span><div class="footer-links">@if (hasWhatsapp) { <a href="https://wa.me/@whatsappDigits?text=@Uri.EscapeDataString("Bonjour, je souhaite connaître les motos disponibles.")" target="_blank" rel="noopener noreferrer" aria-label="Contacter @Model.Business.Name sur WhatsApp">WhatsApp <span aria-hidden="true">↗</span></a> }@if (!string.IsNullOrWhiteSpace(Model.Business.InstagramUrl)) { <a href="@Model.Business.InstagramUrl" target="_blank" rel="noopener noreferrer">Instagram ↗</a> }@if (!string.IsNullOrWhiteSpace(Model.Business.TikTokUrl)) { <a href="@Model.Business.TikTokUrl" target="_blank" rel="noopener noreferrer">TikTok ↗</a> }@if (!string.IsNullOrWhiteSpace(Model.Business.FacebookUrl)) { <a href="@Model.Business.FacebookUrl" target="_blank" rel="noopener noreferrer">Facebook ↗</a> }</div></footer>
+    <script src="~/js/showroom.js" asp-append-version="true" defer></script>
+</body>
+</html>

@@ -9,20 +9,36 @@ public class CatalogFilters
     public int? MinCc { get; set; }
     public decimal? MinPrice { get; set; }
     public decimal? MaxPrice { get; set; }
+
+    public bool HasFilters => !string.IsNullOrWhiteSpace(Search) || !string.IsNullOrWhiteSpace(Brand)
+        || ModelId.HasValue || Year.HasValue || MinCc.HasValue || MinPrice.HasValue || MaxPrice.HasValue;
 }
 
-public sealed class PublicCatalogViewModel
+public record PublicPageViewModel(BusinessProfile Business, bool IsDemo)
 {
-    public required BusinessProfile Business { get; init; }
-    public required CatalogFilters Filters { get; init; }
-    public bool IsDemo { get; init; }
-    public bool IsCustomer { get; init; }
-    public CustomerInquiryInput Inquiry { get; init; } = new();
-    public bool InquirySent { get; init; }
+    public string WhatsAppDigits
+    {
+        get
+        {
+            var digits = new string((Business.WhatsApp ?? "").Where(char.IsDigit).ToArray());
+            if (digits.StartsWith("00")) return digits[2..];
+            return digits.StartsWith("0") ? "212" + digits[1..] : digits;
+        }
+    }
+}
+
+public sealed record PublicHomeViewModel(BusinessProfile Business, bool IsDemo, Moto? Featured)
+    : PublicPageViewModel(Business, IsDemo);
+
+public sealed record PublicCatalogViewModel(BusinessProfile Business, bool IsDemo, CatalogFilters Filters)
+    : PublicPageViewModel(Business, IsDemo)
+{
     public required IReadOnlyList<Moto> Motorcycles { get; init; }
-    public required IReadOnlyList<Moto> InquiryOptions { get; init; }
     public required IReadOnlyList<string> Brands { get; init; }
     public required IReadOnlyList<ModeleMoto> Models { get; init; }
     public required IReadOnlyList<int> Years { get; init; }
     public IReadOnlySet<int> Favorites { get; init; } = new HashSet<int>();
 }
+
+public sealed record PublicContactViewModel(BusinessProfile Business, bool IsDemo, CustomerInquiryInput Inquiry,
+    bool InquirySent, bool IsCustomer, IReadOnlyList<Moto> InquiryOptions) : PublicPageViewModel(Business, IsDemo);

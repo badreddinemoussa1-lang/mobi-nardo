@@ -33,7 +33,7 @@
                 <a asp-controller="ClientPortal" asp-action="Requests" aria-current="@(action == "Requests" ? "page" : null)">Mes demandes</a>
                 <a asp-controller="ClientPortal" asp-action="Purchases" aria-current="@(action == "Purchases" ? "page" : null)">Mes achats</a>
                 <a asp-controller="ClientPortal" asp-action="Profile" aria-current="@(action is "Profile" or "Password" ? "page" : null)">Mon profil</a>
-                <a asp-controller="Showroom" asp-action="Index">Catalogue de motos <span aria-hidden="true">↗</span></a>
+                <a asp-controller="Showroom" asp-action="Motos">Catalogue de motos <span aria-hidden="true">↗</span></a>
             </nav>
         }
         else
@@ -47,7 +47,7 @@
                 <a asp-controller="Sales" asp-action="Index" aria-current="@(controller == "Sales" ? "page" : null)"><span class="nav-icon" aria-hidden="true">↗</span> Ventes et factures</a>
                 <a asp-controller="Password" asp-action="Password">Changer mon mot de passe</a>
                 <a asp-controller="Settings" asp-action="Index" aria-current="@(controller == "Settings" ? "page" : null)"><span class="nav-icon" aria-hidden="true">⚙</span> Coordonnées et facturation</a>
-                <a asp-controller="Showroom" asp-action="Index"><span class="nav-icon" aria-hidden="true">↗</span> Voir le catalogue</a>
+                <a asp-controller="Showroom" asp-action="Motos"><span class="nav-icon" aria-hidden="true">↗</span> Voir le catalogue</a>
             </nav>
         }
         <div class="sidebar-bottom">
@@ -63,7 +63,7 @@
             <button class="theme-toggle" type="button" data-theme-toggle aria-label="Changer de thème" title="Changer de thème">◐</button>
             @if (customer)
             {
-                <a class="btn btn-primary" asp-controller="Showroom" asp-action="Index" asp-fragment="contact-form">Nouvelle demande</a>
+                <a class="btn btn-primary" asp-controller="Showroom" asp-action="Contact" asp-fragment="contact-form">Nouvelle demande</a>
             }
             else
             {

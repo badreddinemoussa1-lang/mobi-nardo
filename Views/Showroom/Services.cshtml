@@ -1,0 +1,25 @@
+@model PublicPageViewModel
+@{
+    Layout = "_PublicLayout";
+    ViewData["Title"] = "Services";
+}
+<section class="team-section section-wrap" id="team">
+    <div class="section-heading"><div><span class="eyebrow eyebrow-line">Nos services</span><h1>À vos <em>côtés.</em></h1></div></div>
+    <div class="team-grid">
+        <article class="team-card">
+            <h2>Choisir une moto</h2>
+            <p>Parlez-nous de votre usage et de votre budget. L’équipe vous aide à comparer les modèles disponibles.</p>
+            <a class="button button-outline" asp-action="Contact" asp-fragment="contact-form">Demander conseil</a>
+        </article>
+        <article class="team-card">
+            <h2>Vérifier le stock</h2>
+            <p>Consultez le prix, l’année et la cylindrée de chaque moto, puis confirmez sa disponibilité avec l’équipe.</p>
+            <a class="button button-outline" asp-action="Motos">Voir les motos</a>
+        </article>
+        <article class="team-card">
+            <h2>Préparer une visite</h2>
+            <p>Indiquez la moto qui vous intéresse et échangez directement avec l’équipe du showroom.</p>
+            <a class="button button-outline" asp-action="Contact">Contacter le showroom</a>
+        </article>
+    </div>
+</section>

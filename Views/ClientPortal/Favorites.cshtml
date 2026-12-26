@@ -5,7 +5,7 @@
     <section class="panel empty-state">
         <h2>Aucune moto enregistrée</h2>
         <p>Ajoutez les motos qui vous intéressent depuis le catalogue.</p>
-        <a class="btn btn-primary" asp-controller="Showroom" asp-action="Index" asp-fragment="stock">Voir les motos</a>
+        <a class="btn btn-primary" asp-controller="Showroom" asp-action="Motos">Voir les motos</a>
     </section>
 }
 else
@@ -24,7 +24,7 @@ else
                 <div class="favorite-actions">
                     @if (bike.IsAvailable)
                     {
-                        <a class="btn btn-primary" asp-controller="Showroom" asp-action="Index" asp-route-motorcycleId="@bike.Id" asp-fragment="contact-form">Envoyer une demande</a>
+                        <a class="btn btn-primary" asp-controller="Showroom" asp-action="Contact" asp-route-motorcycleId="@bike.Id" asp-fragment="contact-form">Envoyer une demande</a>
                     }
                     <form asp-action="SetFavorite" asp-route-id="@bike.Id" method="post">
                         <input type="hidden" name="saved" value="false" />

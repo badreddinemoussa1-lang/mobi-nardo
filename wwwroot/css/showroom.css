@@ -20,6 +20,8 @@ em { color: var(--md-primary-text); font-style: normal; }
     margin-inline: auto;
 }
 body { --gutter: clamp(1.1rem, 4.6vw, 5rem); }
+.showroom-page { display: flex; flex-direction: column; min-height: 100svh; }
+.showroom-page > main { flex: 1; }
 .eyebrow {
     color: var(--md-primary-text);
     font-size: .75rem;
@@ -43,8 +45,8 @@ h1, h2 {
     letter-spacing: -.025em;
     overflow-wrap: anywhere;
 }
-h2 { font-size: clamp(2.65rem, 6.3vw, 5.75rem); }
-h3 { font-size: 1.35rem; line-height: 1.15; overflow-wrap: anywhere; }
+h1 { font-size: clamp(2.65rem, 6.3vw, 5.75rem); }
+h2 { font: 700 1.35rem/1.15 var(--type-body); text-transform: none; letter-spacing: normal; }
 
 .button {
     display: inline-flex;
@@ -123,6 +125,7 @@ h3 { font-size: 1.35rem; line-height: 1.15; overflow-wrap: anywhere; }
     text-decoration: none;
 }
 .site-nav a:hover, .footer-links a:hover { text-decoration: underline; text-underline-offset: .3em; }
+.site-nav a[aria-current="page"] { color: var(--md-primary-text); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .4em; }
 .site-nav.is-open { animation: reveal-menu var(--motion-fast) var(--motion-standard); }
 @keyframes reveal-menu {
     from { opacity: .5; transform: translateY(-.25rem); }
@@ -189,7 +192,7 @@ h3 { font-size: 1.35rem; line-height: 1.15; overflow-wrap: anywhere; }
 
 .stock-section, .team-section { padding-block: clamp(2.6rem, 5vw, 4.8rem); }
 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 1rem 2rem; margin-bottom: 1.4rem; }
-.section-heading h2, .manifesto h2, .contact-section h2 { margin-top: .6rem; }
+.section-heading h1, .manifesto h1, .contact-section h1 { margin-top: .6rem; }
 .section-intro { color: var(--md-on-surface-variant); max-width: 48rem; margin-top: 1rem; }
 .stock-total {
     display: inline-flex;
@@ -278,7 +281,7 @@ h3 { font-size: 1.35rem; line-height: 1.15; overflow-wrap: anywhere; }
 .bike-photo:not([hidden]) ~ .photo-placeholder { visibility: hidden; }
 .bike-info { display: flex; flex: 1; flex-direction: column; padding: 1rem; overflow-wrap: anywhere; }
 .bike-brand { color: var(--md-primary-text); font-size: .72rem; font-weight: 700; letter-spacing: .085em; text-transform: uppercase; }
-.bike-info h3 { margin-top: .2rem; font: 800 clamp(1.9rem, 3vw, 2.7rem)/.95 var(--type-display); }
+.bike-info h2 { margin-top: .2rem; font: 800 clamp(1.9rem, 3vw, 2.7rem)/.95 var(--type-display); }
 .bike-specs { display: flex; flex-wrap: wrap; gap: .45rem; list-style: none; padding: 0; margin: .85rem 0; }
 .bike-specs li { padding: .22rem .55rem; border-radius: var(--shape-field); background: var(--md-surface-low); color: var(--md-on-surface-variant); font-size: .78rem; font-weight: 700; }
 .description { color: var(--md-on-surface-variant); font-size: .89rem; margin-bottom: .85rem; }
@@ -295,8 +298,8 @@ h3 { font-size: 1.35rem; line-height: 1.15; overflow-wrap: anywhere; }
 .manifesto-copy p, .contact-copy p { margin: 1rem 0 1.25rem; max-width: 32rem; color: var(--md-on-surface-variant); }
 .team-section { border-top: 1px solid var(--md-outline-variant); }
 .team-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(1rem, 3vw, 2rem); }
-.team-card { padding: 1rem 0; border-top: 2px solid var(--md-outline-variant); }
-.team-card p { margin-top: .55rem; color: var(--md-on-surface-variant); }
+.team-card { display: flex; flex-direction: column; align-items: flex-start; padding: 1rem 0; border-top: 2px solid var(--md-outline-variant); }
+.team-card p { flex: 1; margin: .55rem 0 1rem; color: var(--md-on-surface-variant); }
 
 .contact-inner { grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); align-items: start; }
 .contact-copy { padding-block: 1rem; }

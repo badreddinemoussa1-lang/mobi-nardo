@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Net.Http.Headers;
 using MotoMobiNardo.Data;
 
 namespace MotoMobiNardo.Controllers;
@@ -8,7 +9,7 @@ namespace MotoMobiNardo.Controllers;
 [AllowAnonymous]
 public sealed class MediaController(MotoMobiDbContext database, IWebHostEnvironment environment) : Controller
 {
-    [ResponseCache(Duration = 300, Location = ResponseCacheLocation.Any)]
+    [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None)]
     public async Task<IActionResult> Photo(int id, CancellationToken cancellationToken)
     {
         var photo = await database.Motorcycles.AsNoTracking().Where(m => m.Id == id)
@@ -21,7 +22,7 @@ public sealed class MediaController(MotoMobiDbContext database, IWebHostEnvironm
         var fileName = photo?.PhotoFileName;
         if (string.IsNullOrWhiteSpace(fileName) || Path.GetFileName(fileName) != fileName) return NotFound();
         if (photo?.Data is { Length: > 0 } imageData && photo.ContentType is ("image/jpeg" or "image/png" or "image/webp"))
-            return File(imageData, photo.ContentType);
+            return File(imageData, photo.ContentType, null, new EntityTagHeaderValue($"\"{fileName}\""));
         var extension = Path.GetExtension(fileName).ToLowerInvariant();
         var contentType = extension switch { ".jpg" or ".jpeg" => "image/jpeg", ".png" => "image/png", ".webp" => "image/webp", _ => null };
         if (contentType is null) return NotFound();

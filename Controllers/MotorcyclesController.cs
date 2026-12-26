@@ -57,16 +57,19 @@ public class MotorcyclesController(MotoMobiDbContext database) : Controller
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> Edit(int id, [Bind(ListingFields)] Moto input, IFormFile? photo, CancellationToken cancellationToken)
+    public async Task<IActionResult> Edit(int id, [Bind(ListingFields)] Moto input, IFormFile? photo, bool removePhoto, CancellationToken cancellationToken)
     {
         if (id != input.Id) return BadRequest();
         var current = await database.Catalog.Include(m => m.Photo).SingleOrDefaultAsync(m => m.Id == id, cancellationToken);
         if (current is null) return NotFound();
         input.Modele = current.Modele;
         input.PhotoFileName = current.PhotoFileName;
+        ViewData["RemovePhoto"] = removePhoto;
 
         if (input.Revision != current.Revision)
             ModelState.AddModelError("", "La fiche a changé. Rechargez la page avant de réessayer.");
+        if (removePhoto && photo is not null)
+            ModelState.AddModelError(nameof(Moto.PhotoFileName), "Choisissez de remplacer ou de retirer la photo.");
         ValidateListing(input, current);
         if (ModelState.IsValid) await AssignPhoto(input, photo, cancellationToken);
         if (!ModelState.IsValid)
@@ -84,7 +87,12 @@ public class MotorcyclesController(MotoMobiDbContext database) : Controller
         current.Category = input.Category;
         current.Condition = input.Condition;
         current.Revision = Guid.NewGuid();
-        if (input.Photo is not null)
+        if (removePhoto)
+        {
+            current.PhotoFileName = null;
+            if (current.Photo is not null) database.MotorcyclePhotos.Remove(current.Photo);
+        }
+        else if (input.Photo is not null)
         {
             current.PhotoFileName = input.PhotoFileName;
             if (current.Photo is null) current.Photo = input.Photo;

@@ -1,0 +1,16 @@
+@model PublicPageViewModel
+@{
+    Layout = "_PublicLayout";
+    ViewData["Title"] = "Le showroom";
+}
+<section class="manifesto dark-surface" id="about">
+    <div class="manifesto-inner section-wrap">
+        <figure class="manifesto-media"><img src="~/img/showroom-editorial.webp" asp-append-version="true" width="1120" height="747" alt="Moto sportive dans un atelier" loading="lazy" decoding="async" /><figcaption>Visuel d’ambiance</figcaption></figure>
+        <div class="manifesto-copy">
+            <span class="eyebrow eyebrow-line">Le showroom à @Model.Business.City</span>
+            <h1>Trouvez votre <em>prochaine moto.</em></h1>
+            <p>Chez @Model.Business.Name, l’équipe vous aide à choisir un modèle selon votre budget, votre expérience et vos trajets.</p>
+            <a class="button button-outline" asp-action="Contact">Rencontrer l’équipe <span aria-hidden="true">↗</span></a>
+        </div>
+    </div>
+</section>

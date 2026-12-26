@@ -4,11 +4,13 @@ from datetime import date
 from html import unescape
 from http.cookiejar import CookieJar
 import json
+from pathlib import Path
 import re
 import sys
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urlparse
-from urllib.request import HTTPCookieProcessor, build_opener
+from urllib.request import HTTPCookieProcessor, Request, build_opener
+from uuid import uuid4
 
 
 BASE = sys.argv[1].rstrip("/")
@@ -23,10 +25,10 @@ class Browser:
     def __init__(self):
         self.opener = build_opener(HTTPCookieProcessor(CookieJar()))
 
-    def request(self, path, data=None):
-        payload = urlencode(data).encode() if data is not None else None
+    def request(self, path, data=None, headers=None):
+        payload = urlencode(data).encode() if isinstance(data, dict) else data
         try:
-            response = self.opener.open(BASE + path, payload, timeout=15)
+            response = self.opener.open(Request(BASE + path, payload, headers or {}), timeout=15)
         except HTTPError as failure:
             response = failure
         with response:
@@ -37,11 +39,21 @@ class Browser:
         assert code == 200, (path, code, body[:300])
         return unescape(body.decode())
 
-    def post(self, path, data, page=None):
+    def post(self, path, data, page=None, photo=None):
         page = page or self.get(path)
         token = re.search(r'name="__RequestVerificationToken"[^>]*value="([^"]+)"', page)
         assert token, path
-        status, _, body = self.request(path, dict(data, __RequestVerificationToken=token.group(1)))
+        data = dict(data, __RequestVerificationToken=token.group(1))
+        headers = {}
+        if photo is not None:
+            boundary = uuid4().hex
+            parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode()
+                     for key, value in data.items()]
+            parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="essai.webp"\r\n'
+                         f'Content-Type: image/webp\r\n\r\n'.encode())
+            data = b''.join([*parts, photo, f'\r\n--{boundary}--\r\n'.encode()])
+            headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
+        status, _, body = self.request(path, data, headers)
         assert status == 200, (path, status, body[:300])
         return unescape(body.decode())
 
@@ -66,7 +78,7 @@ def submit_inquiry(browser, **fields):
     data = {"Inquiry." + key: value for key, value in fields.items()}
     data["Inquiry.ConsentToContact"] = "true"
     data["Inquiry.Type"] = "Disponibilité"
-    return browser.post("/Showroom/SubmitInquiry", data, browser.get("/"))
+    return browser.post("/contact", data)
 
 
 def register(browser, email, name):
@@ -78,6 +90,18 @@ def register(browser, email, name):
 
 guest, admin, customer, stranger = (Browser() for _ in range(4))
 assert "Démonstration" in guest.get("/")
+public_pages = {
+    "/": "hero-title", "/motos": "stock", "/le-showroom": "about", "/services": "team", "/contact": "contact"
+}
+for path, section in public_pages.items():
+    page = guest.get(path)
+    assert re.search(r'<a (?=[^>]*aria-current="page")(?=[^>]*href="' + path + r'")[^>]*>', page), path
+    assert f'id="{section}"' in page, path
+    assert all(f'id="{other}"' not in page for other in public_pages.values() if other != section), path
+    assert len(re.findall(r"<h1\b", page)) == 1, path
+bad_inquiry = guest.post("/contact", {"Inquiry.Name": "Visiteur essai", "Inquiry.Phone": "0612345678"})
+assert 'id="contact-form"' in bad_inquiry and "Votre accord est requis" in bad_inquiry
+assert re.search(r'<form (?=[^>]*class="customer-inquiry-form")(?=[^>]*action="/contact")[^>]*>', bad_inquiry)
 assert guest.request("/ClientPortal/Profile")[1].startswith(BASE + "/Account/Login")
 assert guest.request("/acquisition")[0] == 404
 assert "votre demande est bien reçue" in submit_inquiry(
@@ -106,15 +130,36 @@ model = option(vehicle_form, "Marque essai Modèle essai")
 vehicle = {"ModeleMotoId": model, "Year": 2025, "MileageKm": 4200, "Price": "18000", "Stock": 1,
            "Category": "Moto", "Condition": "Occasion", "Description": "Fiche de vérification"}
 assert "fiche distincte" in admin.post("/Motorcycles/Create", dict(vehicle, Stock=2), vehicle_form)
-assert "moto a été ajoutée" in admin.post("/Motorcycles/Create", vehicle, vehicle_form)
+photo = (Path(__file__).resolve().parents[1] / "wwwroot/img/showroom-hero-compact.webp").read_bytes()
+assert "moto a été ajoutée" in admin.post("/Motorcycles/Create", vehicle, vehicle_form, photo=photo)
 catalog = json.loads(guest.request("/api/motos?minCc=400&maxPrice=19000")[2])
 bike = next(entry for entry in catalog if entry["modele"] == "Modèle essai")
 assert bike["cylindreeCc"] == 500 and bike["kilometrage"] == 4200
 bike_id = bike["id"]
-assert "Honda" not in guest.get("/?modelId=" + model)
-assert "Modèle essai" in guest.get("/?modelId=" + model)
+photo_url = bike["photo"]
+with guest.opener.open(BASE + photo_url, timeout=15) as response:
+    assert response.read() == photo
+    photo_etag = response.headers["ETag"]
+    assert "no-cache" in response.headers["Cache-Control"]
+assert photo_etag and guest.request(photo_url, headers={"If-None-Match": photo_etag})[0] == 304
+edit_url = f"/Motorcycles/Edit/{bike_id}"
+photo_edit = admin.get(edit_url)
+photo_revision = re.search(r'name="Revision"[^>]*value="([^"]+)"', photo_edit).group(1)
+remove_photo = dict(vehicle, Id=bike_id, Revision=photo_revision, removePhoto="true")
+assert "Choisissez de remplacer ou de retirer la photo." in admin.post(edit_url, remove_photo, photo_edit, photo=photo)
+assert guest.request(photo_url)[2] == photo
+assert "mises à jour" in admin.post(edit_url, remove_photo, photo_edit)
+assert guest.request(photo_url, headers={"If-None-Match": photo_etag})[0] == 404
+assert json.loads(guest.request(f"/api/motos/{bike_id}")[2])["photo"] is None
+assert "CB125F" not in guest.get("/motos?modelId=" + model).split('<div class="bike-grid">')[1]
+assert "Modèle essai" in guest.get("/motos?modelId=" + model)
+assert guest.request("/?modelId=" + model)[1] == BASE + "/motos?modelId=" + model
+assert re.search(r'<option (?=[^>]*selected="selected")(?=[^>]*value="' + str(bike_id) + r'")[^>]*>', guest.get(f"/contact?motorcycleId={bike_id}"))
 
-assert "Modèle essai" in customer.post(f"/ClientPortal/SetFavorite/{bike_id}", {"saved": "true"}, customer.get("/"))
+favorite_catalog = f"/motos?modelId={model}"
+favorite_result = customer.post(f"/ClientPortal/SetFavorite/{bike_id}",
+    {"saved": "true", "returnUrl": favorite_catalog + "#stock"}, customer.get(favorite_catalog))
+assert "Moto ajoutée à vos favoris" in favorite_result and "Dans mes favoris" in favorite_result
 assert "Aucune moto enregistrée" in customer.post(
     f"/ClientPortal/SetFavorite/{bike_id}", {"saved": "false"}, customer.get("/ClientPortal/Favorites")
 )
