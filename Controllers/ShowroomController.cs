@@ -45,9 +45,6 @@ public class ShowroomController(MotoMobiDbContext database, IConfiguration confi
         });
     }
 
-    [HttpGet("/le-showroom")]
-    public async Task<IActionResult> About() => View(new PublicPageViewModel(await BusinessAsync(), IsDemo));
-
     [HttpGet("/services")]
     public async Task<IActionResult> Services() => View(new PublicPageViewModel(await BusinessAsync(), IsDemo));
 

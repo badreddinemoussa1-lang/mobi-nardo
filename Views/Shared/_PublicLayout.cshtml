@@ -34,7 +34,6 @@
             <nav class="site-nav" id="site-nav" aria-label="Navigation principale">
                 <a asp-controller="Showroom" asp-action="Index" aria-current="@(page == "Index" ? "page" : null)">Accueil</a>
                 <a asp-controller="Showroom" asp-action="Motos" aria-current="@(page == "Motos" ? "page" : null)">Les motos</a>
-                <a asp-controller="Showroom" asp-action="About" aria-current="@(page == "About" ? "page" : null)">Le showroom</a>
                 <a asp-controller="Showroom" asp-action="Services" aria-current="@(page == "Services" ? "page" : null)">Services</a>
                 <a asp-controller="Showroom" asp-action="Contact" aria-current="@(page == "Contact" ? "page" : null)">Contact</a>
                 @if (User.IsInRole(AccountRoles.Admin)) { <a asp-controller="Home" asp-action="Index">Gestion</a> }

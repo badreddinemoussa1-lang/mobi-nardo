@@ -91,14 +91,16 @@ def register(browser, email, name):
 guest, admin, customer, stranger = (Browser() for _ in range(4))
 assert "Démonstration" in guest.get("/")
 public_pages = {
-    "/": "hero-title", "/motos": "stock", "/le-showroom": "about", "/services": "team", "/contact": "contact"
+    "/": "hero-title", "/motos": "stock", "/services": "team", "/contact": "contact"
 }
 for path, section in public_pages.items():
     page = guest.get(path)
     assert re.search(r'<a (?=[^>]*aria-current="page")(?=[^>]*href="' + path + r'")[^>]*>', page), path
+    assert 'href="/le-showroom"' not in page, path
     assert f'id="{section}"' in page, path
     assert all(f'id="{other}"' not in page for other in public_pages.values() if other != section), path
     assert len(re.findall(r"<h1\b", page)) == 1, path
+assert guest.request("/le-showroom")[0] == 404
 bad_inquiry = guest.post("/contact", {"Inquiry.Name": "Visiteur essai", "Inquiry.Phone": "0612345678"})
 assert 'id="contact-form"' in bad_inquiry and "Votre accord est requis" in bad_inquiry
 assert re.search(r'<form (?=[^>]*class="customer-inquiry-form")(?=[^>]*action="/contact")[^>]*>', bad_inquiry)
