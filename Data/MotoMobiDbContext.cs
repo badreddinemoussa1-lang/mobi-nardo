@@ -61,6 +61,7 @@ public class MotoMobiDbContext(DbContextOptions options) : IdentityDbContext<Uti
         customer.HasOne<Client>().WithMany().HasForeignKey(c => c.MergedIntoClientId).OnDelete(DeleteBehavior.Restrict);
 
         var sale = modelBuilder.Entity<Vente>();
+        sale.HasIndex(s => s.SubmissionId).IsUnique();
         sale.Property(s => s.UnitPrice).HasPrecision(12, 2);
         sale.Property(s => s.Discount).HasPrecision(12, 2);
         // A sale date is a business calendar date stored in the existing timestamp column.

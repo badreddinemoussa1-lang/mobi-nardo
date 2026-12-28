@@ -20,7 +20,11 @@ else
                 }
                 <h2>@bike.FullName</h2>
                 <p>@bike.Year · @bike.EngineCc cc · @bike.Condition</p>
-                <span class="stock-pill @(bike.IsAvailable ? "" : "low")">@(bike.IsAvailable ? "Disponible" : "Indisponible")</span>
+                @if (bike.IsAvailable)
+                {
+                    <strong class="amount">@bike.Price.ToString("N2") @ViewData["Currency"]</strong>
+                }
+                <span class="stock-pill @(bike.IsAvailable ? "" : "low")">@(bike.IsAvailable ? "Disponible" : bike.IsArchived ? "Retirée du catalogue" : "Épuisée")</span>
                 <div class="favorite-actions">
                     @if (bike.IsAvailable)
                     {

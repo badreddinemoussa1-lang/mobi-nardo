@@ -36,7 +36,7 @@ public class ShowroomController(MotoMobiDbContext database, IConfiguration confi
 
         return View(new PublicCatalogViewModel(await BusinessAsync(), IsDemo, filters)
         {
-            Motorcycles = await Filter(filters).ToListAsync(),
+            Motorcycles = ModelState.IsValid ? await Filter(filters).ToListAsync() : [],
             Models = models,
             Brands = models.Select(m => m.Marque!.Name).Distinct().ToList(),
             Years = await available.Select(m => m.Year).Distinct().OrderByDescending(x => x).ToListAsync(),

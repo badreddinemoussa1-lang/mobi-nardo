@@ -9,6 +9,7 @@ public sealed class SettingsController(MotoMobiDbContext database, IConfiguratio
 {
     public async Task<IActionResult> Index(CancellationToken cancellationToken)
     {
+        ViewBag.CurrencyLocked = await CurrencyLocked(cancellationToken);
         var profile = await database.BusinessProfiles.SingleOrDefaultAsync(cancellationToken)
             ?? configuration.GetSection("BusinessProfile").Get<BusinessProfile>()
             ?? new BusinessProfile();
@@ -18,6 +19,8 @@ public sealed class SettingsController(MotoMobiDbContext database, IConfiguratio
     [HttpPost, ValidateAntiForgeryToken]
     public async Task<IActionResult> Index(BusinessProfile input, CancellationToken cancellationToken)
     {
+        await using var transaction = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        ViewBag.CurrencyLocked = await CurrencyLocked(cancellationToken);
         if (!ModelState.IsValid) return View(input);
 
         ValidateHttpsUrls(input);
@@ -29,6 +32,13 @@ public sealed class SettingsController(MotoMobiDbContext database, IConfiguratio
             profile = configuration.GetSection("BusinessProfile").Get<BusinessProfile>() ?? new BusinessProfile();
             profile.Id = 1;
             database.BusinessProfiles.Add(profile);
+        }
+
+        if (ViewBag.CurrencyLocked && profile.Currency != input.Currency.Trim())
+        {
+            ModelState.AddModelError(nameof(input.Currency), "La devise est verrouillée dès la création d’une fiche de stock ou d’une vente.");
+            ModelState.SetModelValue(nameof(input.Currency), profile.Currency, profile.Currency);
+            return View(input);
         }
 
         profile.Name = input.Name.Trim();
@@ -52,10 +62,14 @@ public sealed class SettingsController(MotoMobiDbContext database, IConfiguratio
         profile.CommercialRegister = Clean(input.CommercialRegister) ?? "";
         profile.TaxRegime = Clean(input.TaxRegime) ?? "";
         await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         TempData["Success"] = "Les coordonnées de la concession ont été mises à jour.";
         return RedirectToAction(nameof(Index));
     }
+
+    private async Task<bool> CurrencyLocked(CancellationToken cancellationToken) =>
+        await database.Motorcycles.AnyAsync(cancellationToken) || await database.Sales.AnyAsync(cancellationToken);
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

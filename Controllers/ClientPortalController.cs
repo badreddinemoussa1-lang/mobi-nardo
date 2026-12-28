@@ -34,8 +34,9 @@ public sealed class ClientPortalController(MotoMobiDbContext database, UserManag
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public async Task<IActionResult> SetFavorite(int id, bool saved, string? returnUrl)
+    public async Task<IActionResult> SetFavorite(int id, [Microsoft.AspNetCore.Mvc.ModelBinding.BindRequired] bool saved, string? returnUrl)
     {
+        if (!ModelState.IsValid) return BadRequest();
         var accountId = users.GetUserId(User)!;
         var selection = database.Favorites.Where(f => f.AccountId == accountId && f.MotorcycleId == id);
         if (!saved)
@@ -47,6 +48,7 @@ public sealed class ClientPortalController(MotoMobiDbContext database, UserManag
             try { await database.SaveChangesAsync(); }
             catch (DbUpdateException)
             {
+                if (!await database.Motorcycles.AnyAsync(m => m.Id == id)) return NotFound();
                 if (!await selection.AnyAsync()) throw;
             }
         }

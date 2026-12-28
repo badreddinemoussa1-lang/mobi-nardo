@@ -10,10 +10,11 @@ RUN dotnet publish MotoMobiNardo.csproj --configuration Release --no-restore --o
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app/publish ./
+RUN mkdir -p /data && chown "$APP_UID" /data
 
 ENV ASPNETCORE_ENVIRONMENT=Production \
     ASPNETCORE_HTTP_PORTS=8080 \
-    PORT=8080 \
+    MOBI_NARDO_DATA_PATH=/data \
     DOTNET_EnableDiagnostics=0
 EXPOSE 8080
 USER $APP_UID

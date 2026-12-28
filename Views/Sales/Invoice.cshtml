@@ -18,7 +18,7 @@
         <div>Taxe professionnelle : @(string.IsNullOrWhiteSpace(Model.Business.ProfessionalTaxNumber) ? "À renseigner" : Model.Business.ProfessionalTaxNumber)</div>
         <div>ICE : @(string.IsNullOrWhiteSpace(Model.Business.Ice) ? "À renseigner" : Model.Business.Ice)</div>
         @if (!string.IsNullOrWhiteSpace(Model.Business.CommercialRegister)) { <div>RC : @Model.Business.CommercialRegister</div> }
-    </div></div><div class="receipt-title"><span>FACTURE</span><strong>@Model.Sale.InvoiceNumber</strong><small>Date : @Model.Sale.SoldAt.ToString("dd MMMM yyyy")</small><small>Référence vente : @Model.Sale.Reference</small></div></header>
+    </div></div><div class="receipt-title"><h1>FACTURE <strong>@Model.Sale.InvoiceNumber</strong></h1><small>Date : @Model.Sale.SoldAt.ToString("dd MMMM yyyy")</small><small>Référence vente : @Model.Sale.Reference</small></div></header>
     <div class="receipt-rule"></div>
     <section class="receipt-customer"><span>FACTURÉ À</span><strong>@Model.Customer.FullName</strong><small>@Model.Customer.Phone</small>@if (!string.IsNullOrWhiteSpace(Model.Customer.Email)) { <small>@Model.Customer.Email</small> }@if (!string.IsNullOrWhiteSpace(Model.Customer.Address)) { <small>@Model.Customer.Address</small> }</section>
     <table class="receipt-table"><thead><tr><th>DÉSIGNATION</th><th>QTÉ</th><th>PRIX UNITAIRE</th><th class="right">MONTANT</th></tr></thead><tbody><tr><td><strong>@Model.Snapshot.Motorcycle</strong><small>@Model.Snapshot.Year · @Model.Snapshot.EngineCc cc</small></td><td>@Model.Sale.Quantity</td><td>@Model.Sale.UnitPrice.ToString("N2") @Model.Business.Currency</td><td class="right">@((Model.Sale.UnitPrice * Model.Sale.Quantity).ToString("N2")) @Model.Business.Currency</td></tr></tbody></table>

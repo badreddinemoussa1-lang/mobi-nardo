@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
 
 namespace MotoMobiNardo.Models;
 
@@ -28,10 +29,13 @@ public class Moto
     public int? MileageKm { get; set; }
 
     [Range(0.01d, 100000000d)]
-    [Display(Name = "Prix (DH)")]
+    [ModelBinder(BinderType = typeof(MoneyBinder))]
+    [Display(Name = "Prix")]
     public decimal Price { get; set; }
 
-    [Range(0, 10000)]
+    public const int MaxStock = 10000;
+
+    [Range(0, MaxStock)]
     [Display(Name = "Stock")]
     public int Stock { get; set; }
 

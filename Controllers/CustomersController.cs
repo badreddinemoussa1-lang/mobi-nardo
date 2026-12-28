@@ -39,18 +39,25 @@ public class CustomersController(MotoMobiDbContext database, UserManager<Utilisa
         var inquiry = inquiryId.HasValue
             ? database.CustomerInquiries.AsNoTracking().FirstOrDefault(i => i.Id == inquiryId && i.ClientId == null)
             : null;
+        if (inquiryId.HasValue && inquiry is null) return NotFound();
+        ViewBag.InquiryId = inquiryId;
         return View(inquiry is null ? new Client() : new Client { FullName = inquiry.Name, Phone = inquiry.Phone, Email = inquiry.Email });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public IActionResult Create([Bind(ContactFields)] Client input)
+    public IActionResult Create([Bind(ContactFields)] Client input, int? inquiryId)
     {
+        ViewBag.InquiryId = inquiryId;
+        if (inquiryId.HasValue && !database.CustomerInquiries.Any(i => i.Id == inquiryId && i.ClientId == null))
+            return NotFound();
         if (!ModelState.IsValid) return View(input);
         var customer = new Client();
         customer.UpdateContact(input);
         database.Customers.Add(customer);
         database.SaveChanges();
         TempData["Success"] = "Le client a été ajouté.";
+        if (inquiryId.HasValue)
+            return RedirectToAction("Attach", "Leads", new { id = inquiryId, clientId = customer.Id });
         return RedirectToAction(nameof(Index));
     }
 

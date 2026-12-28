@@ -46,9 +46,6 @@ var demoMode = string.Equals(builder.Configuration["MOBI_NARDO_DEMO_MODE"], "tru
 var postgresConnection = builder.Configuration["DATABASE_URL"]
     ?? builder.Configuration["POSTGRES_URL"]
     ?? builder.Configuration.GetConnectionString("Postgres");
-var runningOnVercel = !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("VERCEL"));
-if (runningOnVercel && string.IsNullOrWhiteSpace(postgresConnection))
-    throw new InvalidOperationException("Configure a durable PostgreSQL DATABASE_URL integration before deploying this app to Vercel.");
 
 if (!string.IsNullOrWhiteSpace(postgresConnection))
 {
@@ -64,7 +61,7 @@ else
         ? Path.Combine(builder.Environment.ContentRootPath, "App_Data")
         : Path.GetFullPath(configuredDatabaseDirectory);
     if (demoMode && !string.Equals(Path.GetFileName(databaseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar)), "mobi-nardo-demo", StringComparison.OrdinalIgnoreCase))
-        throw new InvalidOperationException("Demo mode requires a separate data directory named 'mobi-nardo-demo'. Use tools/Start-Demo.ps1 so demo records cannot mix with live data.");
+        throw new InvalidOperationException("Demo mode requires a separate data directory named 'mobi-nardo-demo'.");
     Directory.CreateDirectory(databaseDirectory);
     var databasePath = Path.Combine(databaseDirectory, "moto-mobi-nardo.db");
     builder.Services.AddDbContext<MotoMobiDbContext>(options =>
@@ -125,8 +122,8 @@ var forwardedHeaders = new ForwardedHeadersOptions
 {
     ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
 };
-forwardedHeaders.KnownIPNetworks.Clear();
-forwardedHeaders.KnownProxies.Clear();
+if (builder.Configuration["MOBI_NARDO_TRUSTED_PROXY"] is { Length: > 0 } proxy)
+    forwardedHeaders.KnownProxies.Add(System.Net.IPAddress.Parse(proxy));
 app.UseForwardedHeaders(forwardedHeaders);
 
 if (!app.Environment.IsDevelopment())

@@ -18,7 +18,12 @@
             <div class="field"><label asp-for="Phone"></label><input asp-for="Phone" type="tel" placeholder="+212…" /><span asp-validation-for="Phone"></span></div>
             <div class="field"><label asp-for="WhatsApp"></label><input asp-for="WhatsApp" type="tel" placeholder="+212…" /><span asp-validation-for="WhatsApp"></span></div>
             <div class="field"><label asp-for="Email"></label><input asp-for="Email" type="email" /><span asp-validation-for="Email"></span></div>
-            <div class="field"><label asp-for="Currency"></label><input asp-for="Currency" /><span asp-validation-for="Currency"></span></div>
+            <div class="field">
+                <label asp-for="Currency"></label>
+                <input asp-for="Currency" readonly="@ViewBag.CurrencyLocked" />
+                @if (ViewBag.CurrencyLocked) { <small>Devise verrouillée pour préserver les prix et les ventes.</small> }
+                <span asp-validation-for="Currency"></span>
+            </div>
             <div class="field"><label asp-for="OpeningHours"></label><input asp-for="OpeningHours" placeholder="Lun–Sam, 09:00–19:00" /><span asp-validation-for="OpeningHours"></span></div>
             <div class="field"><label asp-for="GoogleMapsUrl"></label><input asp-for="GoogleMapsUrl" type="url" placeholder="https://maps.google.com/…" /><span asp-validation-for="GoogleMapsUrl"></span></div>
         </div>

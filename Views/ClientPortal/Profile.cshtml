@@ -7,6 +7,7 @@
         <form asp-action="Profile" method="post">
             <input asp-for="Revision" type="hidden" />
             <partial name="~/Views/Customers/_Form.cshtml" model="Model" />
+            <small>Modifier l’e-mail de contact ne change pas votre identifiant de connexion.</small>
             <div class="form-actions"><button class="btn btn-primary" type="submit">Enregistrer mes coordonnées</button></div>
         </form>
     </section>
@@ -17,7 +18,7 @@
         </section>
         <section class="panel">
             <h2>Rattacher un historique</h2>
-            <p class="page-intro">Utilisez le code à usage unique remis en personne par la concession après vérification de votre identité.</p>
+            <p class="page-intro">Le code remis en personne par la concession est valable 24 heures et utilisable une seule fois.</p>
             <form asp-action="ClaimHistory" method="post">
                 <div class="field"><label for="code">Code de rattachement</label><input id="code" name="code" autocomplete="off" spellcheck="false" minlength="32" maxlength="32" required /></div>
                 <div class="form-actions"><button class="btn btn-light" type="submit">Rattacher mes demandes et achats</button></div>

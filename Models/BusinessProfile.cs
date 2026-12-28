@@ -76,10 +76,4 @@ public class BusinessProfile
     public string? CommercialRegister { get; set; }
     [StringLength(80)]
     public string? TaxRegime { get; set; }
-
-    public bool HasInvoiceInformation =>
-        !string.IsNullOrWhiteSpace(FiscalIdentifier) &&
-        !string.IsNullOrWhiteSpace(ProfessionalTaxNumber) &&
-        !string.IsNullOrWhiteSpace(Ice) &&
-        !string.IsNullOrWhiteSpace(TaxRegime);
 }

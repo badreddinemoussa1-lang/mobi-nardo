@@ -17,7 +17,7 @@ namespace MotoMobiNardo.Migrations.Postgres
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.15")
+                .HasAnnotation("ProductVersion", "10.0.16")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -695,6 +695,9 @@ namespace MotoMobiNardo.Migrations.Postgres
                     b.Property<DateTime>("SoldAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("SubmissionId")
+                        .HasColumnType("uuid");
+
                     b.Property<decimal>("UnitPrice")
                         .HasPrecision(12, 2)
                         .HasColumnType("numeric(12,2)");
@@ -704,6 +707,9 @@ namespace MotoMobiNardo.Migrations.Postgres
                     b.HasIndex("CustomerId");
 
                     b.HasIndex("MotorcycleId");
+
+                    b.HasIndex("SubmissionId")
+                        .IsUnique();
 
                     b.ToTable("Sales");
                 });

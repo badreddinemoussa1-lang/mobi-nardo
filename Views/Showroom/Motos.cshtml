@@ -2,14 +2,15 @@
 @{
     Layout = "_PublicLayout";
     ViewData["Title"] = "Les motos";
-    var hasFilters = Model.Filters.HasFilters;
+    var invalid = !ViewData.ModelState.IsValid;
+    var hasFilters = Model.Filters.HasFilters || invalid;
     var phone = Model.Business.Phone;
     var whatsappDigits = Model.WhatsAppDigits;
     var hasWhatsapp = whatsappDigits.Length > 0;
 }
 <section class="stock-section section-wrap" id="stock">
     @if (TempData["Success"] is string success) { <p class="inquiry-success" role="status">@success</p> }
-    @if (!ViewData.ModelState.IsValid && Context.Request.Method == "GET") { <p class="inquiry-errors" role="alert">Vérifiez les valeurs des filtres du catalogue.</p> }
+    @if (invalid) { <p class="inquiry-errors" role="alert">Vérifiez les valeurs des filtres du catalogue.</p> }
     <div class="section-heading">
         <div><span class="eyebrow eyebrow-line">Le catalogue</span><h1>Les motos <em>en stock.</em></h1></div>
         <div class="stock-total"><strong>@Model.Motorcycles.Count</strong><span>@(hasFilters ? (Model.Motorcycles.Count == 1 ? "Résultat" : "Résultats") : (Model.Motorcycles.Count == 1 ? "Moto disponible" : "Motos disponibles"))</span></div>
@@ -18,14 +19,15 @@
         <label class="filter-search"><span>RECHERCHE</span><input name="search" value="@Model.Filters.Search" placeholder="Marque ou modèle" aria-label="Rechercher une moto" /></label>
         <label><span>MARQUE</span><select name="brand"><option value="">Toutes les marques</option>@foreach(var brand in Model.Brands){<option value="@brand" selected="@(brand == Model.Filters.Brand)">@brand</option>}</select></label>
         <label><span>MODÈLE</span><select name="modelId"><option value="">Tous les modèles</option>@foreach (var item in Model.Models) { <option value="@item.Id" selected="@(item.Id == Model.Filters.ModelId)">@item.Marque?.Name @item.Name · @item.EngineCc cc</option> }</select></label>
-        <label><span>ANNÉE</span><select name="year"><option value="">Toutes les années</option>@foreach(var year in Model.Years){<option value="@year" selected="@(year == Model.Filters.Year)">@year</option>}</select></label>
+        <label><span>ANNÉE</span><select name="year"><option value="">Toutes</option>@foreach(var year in Model.Years){<option value="@year" selected="@(year == Model.Filters.Year)">@year</option>}</select></label>
         <label><span>CYLINDRÉE MIN.</span><select name="minCc"><option value="">Toutes</option>@foreach(var cc in new[]{50,125,250,400,600,800,1000}){<option value="@cc" selected="@(cc == Model.Filters.MinCc)">@cc cc+</option>}</select></label>
-        <label class="price-filter"><span>PRIX MIN. (@Model.Business.Currency)</span><input name="minPrice" value="@(Model.Filters.MinPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture))" type="number" min="0" step="any" inputmode="numeric" placeholder="Sans minimum" /></label>
-        <label class="price-filter"><span>PRIX MAX. (@Model.Business.Currency)</span><input name="maxPrice" value="@(Model.Filters.MaxPrice?.ToString(System.Globalization.CultureInfo.InvariantCulture))" type="number" min="0" step="any" inputmode="numeric" placeholder="Sans limite" /></label>
+        <label class="price-filter"><span>PRIX MIN. (@Model.Business.Currency)</span><input name="minPrice" value="@Context.Request.Query["minPrice"]" type="text" inputmode="decimal" placeholder="Sans minimum" />@Html.ValidationMessage("MinPrice")</label>
+        <label class="price-filter"><span>PRIX MAX. (@Model.Business.Currency)</span><input name="maxPrice" value="@Context.Request.Query["maxPrice"]" type="text" inputmode="decimal" placeholder="Sans limite" />@Html.ValidationMessage("MaxPrice")</label>
         <div class="filter-actions"><button class="button button-orange" type="submit">Filtrer <span aria-hidden="true">↗</span></button></div>
         @if (hasFilters) { <a class="clear-filters" asp-controller="Showroom" asp-action="Motos">Effacer les filtres</a> }
     </form>
-    @if (Model.Motorcycles.Count == 0)
+    @if (invalid) { <div asp-validation-summary="All" class="inquiry-errors"></div> }
+    else if (Model.Motorcycles.Count == 0)
     {
         <div class="empty-state">
             <h2>@(hasFilters ? "Aucune moto ne correspond." : "Le prochain arrivage se prépare.")</h2>
@@ -64,7 +66,7 @@
                     }
                     <ul class="bike-specs" aria-label="Caractéristiques"><li>@bike.EngineCc cc</li><li>@bike.Year</li>@if (bike.MileageKm is int mileage) { <li>@mileage.ToString("N0") km</li> }</ul>
                     @if (!string.IsNullOrWhiteSpace(bike.Description)) { <p class="description">@bike.Description</p> }
-                    <div class="bike-bottom"><div class="price">@bike.Price.ToString("N0") <small>@Model.Business.Currency</small></div>
+                    <div class="bike-bottom"><div class="price">@bike.Price.ToString("N2") <small>@Model.Business.Currency</small></div>
                 @if (hasWhatsapp) { <a class="button button-tonal card-cta" href="https://wa.me/@whatsappDigits?text=@bikeMessage" target="_blank" rel="noopener noreferrer">Demander détails <span aria-hidden="true">↗</span></a> }
                 else if (!string.IsNullOrWhiteSpace(phone)) { <a class="button button-tonal card-cta" href="tel:@phone">Appeler <span aria-hidden="true">↗</span></a> }
                 else if (!string.IsNullOrWhiteSpace(Model.Business.Email)) { <a class="button button-tonal card-cta" href="mailto:@Model.Business.Email?subject=@Uri.EscapeDataString($"Moto {bike.Brand} {bike.Model}")">Écrire <span aria-hidden="true">↗</span></a> }

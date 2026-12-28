@@ -39,7 +39,11 @@
         menu.classList.toggle("is-open", open);
     };
 
-    menuToggle.addEventListener("click", () => setMenu(menuToggle.getAttribute("aria-expanded") !== "true"));
+    menuToggle.addEventListener("click", () => {
+        const open = menuToggle.getAttribute("aria-expanded") !== "true";
+        setMenu(open);
+        if (open) menu.querySelector("a")?.focus();
+    });
     document.addEventListener("keydown", event => {
         if (event.key === "Escape" && menuToggle.offsetWidth && menuToggle.getAttribute("aria-expanded") === "true") {
             setMenu(false);

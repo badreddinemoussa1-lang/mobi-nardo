@@ -14,6 +14,9 @@ public class MotorcyclesController(MotoMobiDbContext database) : Controller
     {
         ViewBag.Search = search;
         ViewBag.Archived = archived;
+        ViewBag.LinkedIds = database.Sales.Select(s => s.MotorcycleId)
+            .Union(database.CustomerInquiries.Where(i => i.MotorcycleId.HasValue).Select(i => i.MotorcycleId!.Value))
+            .ToHashSet();
         var query = database.Catalog.AsNoTracking().Where(m => m.IsArchived == archived);
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -127,6 +130,36 @@ public class MotorcyclesController(MotoMobiDbContext database) : Controller
         }
         catch (DbUpdateConcurrencyException) { TempData["Error"] = "La fiche a changé. Réessayez."; }
         return RedirectToAction(nameof(Index), new { archived = !archived });
+    }
+
+    [HttpPost, ValidateAntiForgeryToken]
+    public async Task<IActionResult> Delete(int id, Guid revision, CancellationToken cancellationToken)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(
+            System.Data.IsolationLevel.Serializable, cancellationToken);
+        var motorcycle = await database.Motorcycles.FindAsync([id], cancellationToken);
+        if (motorcycle is null) return NotFound();
+        var archived = motorcycle.IsArchived;
+        if (revision == Guid.Empty || motorcycle.Revision != revision)
+            TempData["Error"] = "La fiche a changé. Vérifiez-la avant de réessayer.";
+        else if (await database.Sales.AnyAsync(s => s.MotorcycleId == id, cancellationToken)
+            || await database.CustomerInquiries.AnyAsync(i => i.MotorcycleId == id, cancellationToken))
+            TempData["Error"] = "Cette moto est liée à une vente ou à une demande. Conservez la fiche dans les archives.";
+        else
+        {
+            database.Motorcycles.Remove(motorcycle);
+            try
+            {
+                await database.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
+                TempData["Success"] = "La moto a été supprimée définitivement.";
+            }
+            catch (DbUpdateException)
+            {
+                TempData["Error"] = "La fiche ou ses liens ont changé. Vérifiez le stock avant de réessayer.";
+            }
+        }
+        return RedirectToAction(nameof(Index), new { archived });
     }
 
     private void PopulateModels()

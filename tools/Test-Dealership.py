@@ -1,6 +1,6 @@
 """Smoke test for a fresh, locally running Development demo instance."""
 from concurrent.futures import ThreadPoolExecutor
-from datetime import date
+from datetime import date, timedelta
 from html import unescape
 from http.cookiejar import CookieJar
 import json
@@ -65,6 +65,12 @@ def option(page, label):
     raise AssertionError(f"Option absente : {label}")
 
 
+def sale_fields(page, sale):
+    submission = re.search(r'name="SubmissionId"[^>]*value="([^"]+)"', page).group(1)
+    price = re.search(r'<option value="' + str(sale["MotorcycleId"]) + r'"[^>]*data-price="([^"]+)"', page).group(1)
+    return dict(sale, SubmissionId=submission, quotedPrice=price)
+
+
 def link_id(page, prefix, text):
     for row in re.findall(r'<tr\b[^>]*>.*?</tr>', page, re.S):
         if text in row:
@@ -101,6 +107,10 @@ for path, section in public_pages.items():
     assert all(f'id="{other}"' not in page for other in public_pages.values() if other != section), path
     assert len(re.findall(r"<h1\b", page)) == 1, path
 assert guest.request("/le-showroom")[0] == 404
+invalid = guest.get("/motos?minPrice=bad")
+assert 'value="bad"' in invalid and 'role="alert"' in invalid and 'class="bike-card"' not in invalid
+assert guest.request("/api/motos?minPrice=bad")[0] == 400
+assert guest.request("/api/motos?minPrice=500&maxPrice=100")[0] == 400
 bad_inquiry = guest.post("/contact", {"Inquiry.Name": "Visiteur essai", "Inquiry.Phone": "0612345678"})
 assert 'id="contact-form"' in bad_inquiry and "Votre accord est requis" in bad_inquiry
 assert re.search(r'<form (?=[^>]*class="customer-inquiry-form")(?=[^>]*action="/contact")[^>]*>', bad_inquiry)
@@ -113,9 +123,25 @@ assert "votre demande est bien reçue" in submit_inquiry(
 assert "Vue d’ensemble" in admin.post("/Account/Setup", {
     "Email": ADMIN, "Password": PASSWORD, "ConfirmPassword": PASSWORD
 })
+dashboard = admin.get("/Home")
+assert "Voir le catalogue" not in dashboard and dashboard.count('class="nav-icon"') == 8
+assert dashboard.count('href="/Sales/Create"') == 1
+assert 'aria-current="page"' in admin.get("/Account/Password")
+settings = admin.get("/Settings")
+assert 'readonly' in re.search(r'<input [^>]*name="Currency"[^>]*>', settings).group()
+assert "devise est verrouillée" in admin.post("/Settings", {
+    "Name": "Moto Mobi Nardo", "City": "Bouskoura", "PrimaryColor": "#ff6b00",
+    "SecondaryColor": "#080808", "Currency": "EUR"
+}, settings)
+assert "DH" in admin.get("/Motorcycles")
 assert "Mon espace" in register(customer, CUSTOMER, "Pilote essai")
-assert "Aucune demande envoyée" in customer.get("/ClientPortal/Requests")
-assert "Aucun achat rattaché" in customer.get("/ClientPortal/Purchases")
+dashboard = customer.get("/ClientPortal")
+assert "Catalogue de motos" in dashboard and dashboard.count('class="nav-icon"') == 6
+requests = customer.get("/ClientPortal/Requests")
+assert "Aucune demande envoyée" in requests and requests.count('href="/contact#contact-form"') == 1
+assert 'href="/Sales/Create"' not in requests
+purchases = customer.get("/ClientPortal/Purchases")
+assert "Aucun achat rattaché" in purchases and 'href="/ClientPortal/Profile#code"' in purchases
 assert customer.request("/Customers")[0] == 403
 assert customer.request("/Home")[0] == 403
 customer.post("/Account/Logout", {}, customer.get("/ClientPortal"))
@@ -129,14 +155,47 @@ assert "Modèle enregistré" in admin.post("/VehicleModels/Edit", {
 }, model_form)
 vehicle_form = admin.get("/Motorcycles/Create")
 model = option(vehicle_form, "Marque essai Modèle essai")
-vehicle = {"ModeleMotoId": model, "Year": 2025, "MileageKm": 4200, "Price": "18000", "Stock": 1,
+vehicle = {"ModeleMotoId": model, "Year": 2025, "MileageKm": 4200, "Price": "18000.50", "Stock": 1,
            "Category": "Moto", "Condition": "Occasion", "Description": "Fiche de vérification"}
 assert "fiche distincte" in admin.post("/Motorcycles/Create", dict(vehicle, Stock=2), vehicle_form)
+assert "deux décimales" in admin.post("/Motorcycles/Create", dict(vehicle, Price="18000.501"), vehicle_form)
 photo = (Path(__file__).resolve().parents[1] / "wwwroot/img/showroom-hero-compact.webp").read_bytes()
+assert "moto a été ajoutée" in admin.post("/Motorcycles/Create", dict(vehicle, Year=2024), vehicle_form, photo=photo)
+temporary = next(item for item in json.loads(guest.request("/api/motos")[2]) if item["modele"] == "Modèle essai")
+temp_id = temporary["id"]
+delete_path = f"/Motorcycles/Delete/{temp_id}"
+stock = admin.get("/Motorcycles")
+assert f'action="{delete_path}"' in stock
+revision = re.search(r'name="Revision"[^>]*value="([^"]+)"', admin.get(f"/Motorcycles/Edit/{temp_id}")).group(1)
+assert guest.request(delete_path, {"revision": revision})[1].startswith(BASE + "/Account/Login")
+assert customer.request(delete_path, {"revision": revision})[0] == 403
+assert admin.request(delete_path, {"revision": revision})[0] == 400
+assert "Moto ajoutée" in customer.post(f"/ClientPortal/SetFavorite/{temp_id}", {"saved": "true"}, customer.get("/motos"))
+favorites = customer.get("/ClientPortal/Favorites")
+assert "18.000,50" in favorites and "Disponible" in favorites
+token = re.search(r'name="__RequestVerificationToken"[^>]*value="([^"]+)"', favorites).group(1)
+assert customer.request(f"/ClientPortal/SetFavorite/{temp_id}", {"__RequestVerificationToken": token})[0] == 400
+assert "retirée du catalogue" in admin.post(f"/Motorcycles/SetArchived/{temp_id}", {"archived": "true"}, stock)
+favorites = customer.get("/ClientPortal/Favorites")
+assert "Retirée du catalogue" in favorites and "Envoyer une demande" not in favorites
+archived = admin.get("/Motorcycles?archived=true")
+assert "fiche a changé" in admin.post(delete_path, {"revision": revision}, archived)
+current = re.search(r'name="revision" value="([^"]+)"', archived).group(1)
+assert "supprimée définitivement" in admin.post(delete_path, {"revision": current}, archived)
+assert admin.request(f"/Motorcycles/Edit/{temp_id}")[0] == 404
+assert guest.request(temporary["photo"])[0] == 404
+assert "Aucune moto enregistrée" in customer.get("/ClientPortal/Favorites")
+sold_id = re.search(r'href="/Motorcycles/Edit/(\d+)"', admin.get("/Motorcycles?search=AGILITY")).group(1)
+sold_edit = admin.get(f"/Motorcycles/Edit/{sold_id}")
+sold_revision = re.search(r'name="Revision"[^>]*value="([^"]+)"', sold_edit).group(1)
+assert "liée à une vente ou à une demande" in admin.post(
+    f"/Motorcycles/Delete/{sold_id}", {"revision": sold_revision}, sold_edit
+)
 assert "moto a été ajoutée" in admin.post("/Motorcycles/Create", vehicle, vehicle_form, photo=photo)
 catalog = json.loads(guest.request("/api/motos?minCc=400&maxPrice=19000")[2])
 bike = next(entry for entry in catalog if entry["modele"] == "Modèle essai")
 assert bike["cylindreeCc"] == 500 and bike["kilometrage"] == 4200
+assert bike["prix"] == 18000.50
 bike_id = bike["id"]
 photo_url = bike["photo"]
 with guest.opener.open(BASE + photo_url, timeout=15) as response:
@@ -177,13 +236,21 @@ assert "mot de passe a été modifié" in customer.post("/ClientPortal/Password"
 assert "Vérification de demande client" in submit_inquiry(
     customer, MotorcycleId=bike_id, Message="Vérification de demande client"
 )
+stock = admin.get("/Motorcycles")
+assert f'action="/Motorcycles/Delete/{bike_id}"' not in stock
+revision = re.search(r'name="Revision"[^>]*value="([^"]+)"', admin.get(edit_url)).group(1)
+assert "liée à une vente ou à une demande" in admin.post(f"/Motorcycles/Delete/{bike_id}", {"revision": revision}, stock)
 
-assert "client a été ajouté" in admin.post("/Customers/Create", {
-    "FullName": "Client hors ligne essai", "Phone": "0612345678", "Email": CUSTOMER, "Address": "Adresse historique"
-})
-offline_id = link_id(admin.get("/Customers"), "/Customers/Edit", "Client hors ligne essai")
 lead_page = admin.get("/Leads?search=Visiteur+essai")
 guest_inquiry_id = re.search(r'href="/Leads/Attach/(\d+)"', lead_page).group(1)
+create_path = "/Customers/Create?inquiryId=" + guest_inquiry_id
+assert f'action="{create_path}"' in admin.get(create_path)
+attach = admin.post(create_path, {
+    "FullName": "Client hors ligne essai", "Phone": "0612345678", "Email": CUSTOMER, "Address": "Adresse historique"
+})
+assert "client a été ajouté" in attach
+offline_id = link_id(admin.get("/Customers"), "/Customers/Edit", "Client hors ligne essai")
+assert re.search(r'<option (?=[^>]*selected="selected")(?=[^>]*value="' + offline_id + r'")[^>]*>', attach)
 assert "rattachée à la fiche" in admin.post(f"/Leads/Attach/{guest_inquiry_id}", {
     "clientId": offline_id, "identityVerified": "true"
 })
@@ -195,20 +262,25 @@ for status in ("En cours", "Contactée", "Convertie"):
         "id": inquiry_id, "status": status, "internalNote": "Note interne de vérification", "revision": revision
     }, lead_page)
 history = customer.get("/ClientPortal/Requests")
+assert history.count('href="/contact#contact-form"') == 1
 assert "Convertie" in history and "Note interne de vérification" not in history
 assert "Demande générale atelier" not in history
 
 sale_input = {
     "MotorcycleId": bike_id, "CustomerId": offline_id, "Channel": "Showroom",
-    "Quantity": 1, "SoldAt": date.today().isoformat(), "Discount": "0"
+    "Quantity": 1, "SoldAt": date.today().isoformat(), "Discount": "0.50"
 }
 second_admin = Browser()
 second_admin.post("/Account/Login", {"Email": ADMIN, "Password": PASSWORD})
 sale_form_a = admin.get("/Sales/Create")
 sale_form_b = second_admin.get("/Sales/Create")
+quoted = sale_fields(sale_form_a, sale_input)
+assert quoted["quotedPrice"] == "18000.50"
+assert "prix actuel" in admin.post("/Sales/Create", dict(quoted, quotedPrice="17500.00"), sale_form_a)
+assert "deux décimales" in admin.post("/Sales/Create", dict(quoted, Discount="0.005"), sale_form_a)
 with ThreadPoolExecutor(2) as tasks:
     sales = [
-        tasks.submit(actor.post, "/Sales/Create", sale_input, form)
+        tasks.submit(actor.post, "/Sales/Create", sale_fields(form, sale_input), form)
         for actor, form in [(admin, sale_form_a), (second_admin, sale_form_b)]
     ]
     assert sum("a été enregistrée" in sale.result() for sale in sales) == 1
@@ -223,7 +295,9 @@ issued = admin.post(f"/Customers/IssueHistoryCode/{offline_id}", {"identityVerif
 claim_code = re.search(r'<code class="history-code">([A-F0-9]{32})</code>', issued).group(1)
 assert "historique a été rattaché" in customer.post("/ClientPortal/ClaimHistory", {"code": claim_code}, customer.get("/ClientPortal/Profile"))
 assert "Demande générale atelier" in customer.get("/ClientPortal/Requests")
-assert "Modèle essai" in customer.get("/ClientPortal/Purchases")
+purchases = customer.get("/ClientPortal/Purchases")
+assert "Modèle essai" in purchases and 'href="/ClientPortal/Profile#code"' in purchases
+assert f'href="/Sales/Invoice/{sale_id}"' in purchases and f'href="/Sales/DownloadInvoice/{sale_id}"' in purchases
 status, _, pdf = customer.request(f"/Sales/DownloadInvoice/{sale_id}")
 assert status == 200 and pdf.startswith(b"%PDF-")
 assert "Adresse historique" in customer.get(f"/Sales/Invoice/{sale_id}")
@@ -238,7 +312,8 @@ assert "déjà vendue" in admin.post(f"/Motorcycles/Edit/{bike_id}", dict(vehicl
 assert "mise" in admin.post(f"/Motorcycles/Edit/{bike_id}",
     dict(vehicle, Id=bike_id, Revision=revision, Price="22000", Stock=0), edit)
 assert customer.request(f"/Sales/DownloadInvoice/{sale_id}")[2][:5] == b"%PDF-"
-assert "18.000,00" in customer.get(f"/Sales/Invoice/{sale_id}")
+invoice = customer.get(f"/Sales/Invoice/{sale_id}")
+assert "18.000,50" in invoice and "0,50" in invoice and "18.000,00" in invoice
 assert "retirée du catalogue" in admin.post(f"/Motorcycles/SetArchived/{bike_id}", {"archived": "true"}, admin.get("/Motorcycles"))
 assert "Modèle essai" in admin.get("/Motorcycles?archived=true")
 assert customer.request(f"/Sales/Invoice/{sale_id}")[0] == 200
@@ -251,6 +326,39 @@ assert "réintégrée au catalogue" in admin.post(f"/Motorcycles/SetArchived/{bi
 assert json.loads(guest.request(f"/api/motos/{bike_id}")[2])["quantiteDisponible"] == 1
 
 customer_id = link_id(admin.get("/Customers"), "/Customers/Edit", "Pilote révisé")
+sale_input["CustomerId"] = customer_id
+edit = admin.get(edit_url)
+revision = re.search(r'name="Revision"[^>]*value="([^"]+)"', edit).group(1)
+new_stock = dict(vehicle, Id=bike_id, Revision=revision, Condition="Neuve", Stock=2, Price="22000.75")
+assert "mises à jour" in admin.post(edit_url, new_stock, edit)
+form = admin.get("/Sales/Create")
+retry = sale_fields(form, sale_input)
+assert "a été enregistrée" in admin.post("/Sales/Create", retry, form)
+assert "déjà enregistrée" in admin.post("/Sales/Create", retry, form)
+assert json.loads(guest.request(f"/api/motos/{bike_id}")[2])["quantiteDisponible"] == 1
+latest = link_id(admin.get("/Sales"), "/Sales/Invoice", "Marque essai Modèle essai")
+edit = admin.get(edit_url)
+new_stock["Revision"] = re.search(r'name="Revision"[^>]*value="([^"]+)"', edit).group(1)
+assert "mises à jour" in admin.post(edit_url, dict(new_stock, Stock=10000), edit)
+assert "dépasserait" in admin.post(f"/Sales/Cancel/{latest}", {}, admin.get("/Sales"))
+assert json.loads(guest.request(f"/api/motos/{bike_id}")[2])["quantiteDisponible"] == 10000
+assert "FACTURE ANNULÉE" not in admin.get(f"/Sales/Invoice/{latest}")
+
+today = date.today()
+first = today.replace(day=1)
+monday = today - timedelta(days=today.weekday())
+if first < monday:
+    before = admin.get("/Home")
+    form = admin.get("/Sales/Create")
+    earlier = sale_fields(form, dict(sale_input, SoldAt=first.isoformat()))
+    assert "a été enregistrée" in admin.post("/Sales/Create", earlier, form)
+    dashboard = admin.get("/Home")
+    def revenue(page, label):
+        amount = re.search(label + r'.*?<strong>([^<]+)', page).group(1)
+        return int(amount.replace(".", "").replace(",", "").strip())
+    assert revenue(dashboard, "CE MOIS-CI") - revenue(before, "CE MOIS-CI") == 2200025
+    assert revenue(dashboard, "CETTE SEMAINE") == revenue(before, "CETTE SEMAINE")
+
 assert "Compte suspendu" in admin.post(f"/Customers/SetAccountActive/{customer_id}", {"active": "false"},
                                      admin.get(f"/Customers/Edit/{customer_id}"))
 assert customer.request("/ClientPortal/Profile")[1].startswith(BASE + "/Account/Login")

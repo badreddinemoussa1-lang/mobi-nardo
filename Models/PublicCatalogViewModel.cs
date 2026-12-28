@@ -1,6 +1,8 @@
+using System.ComponentModel.DataAnnotations;
+
 namespace MotoMobiNardo.Models;
 
-public class CatalogFilters
+public class CatalogFilters : IValidatableObject
 {
     public string? Search { get; set; }
     public string? Brand { get; set; }
@@ -9,6 +11,12 @@ public class CatalogFilters
     public int? MinCc { get; set; }
     public decimal? MinPrice { get; set; }
     public decimal? MaxPrice { get; set; }
+
+    public IEnumerable<ValidationResult> Validate(ValidationContext context)
+    {
+        if (MinPrice < 0 || MaxPrice < 0 || MinPrice > MaxPrice)
+            yield return new("Vérifiez les prix minimum et maximum.", [nameof(MinPrice), nameof(MaxPrice)]);
+    }
 
     public bool HasFilters => !string.IsNullOrWhiteSpace(Search) || !string.IsNullOrWhiteSpace(Brand)
         || ModelId.HasValue || Year.HasValue || MinCc.HasValue || MinPrice.HasValue || MaxPrice.HasValue;

@@ -34,6 +34,6 @@
     <div class="section-wrap showroom-strip-inner">
         <a asp-action="Motos"><span class="strip-icon" aria-hidden="true">↘</span><span><strong>Stock du showroom</strong><small>Motos disponibles</small></span></a>
         <a asp-action="Contact"><span class="strip-icon" aria-hidden="true">⌖</span><span><strong>@Model.Business.City, Maroc</strong><small>Préparer votre visite</small></span></a>
-        @if (featured is not null) { <a asp-action="Motos"><span class="strip-icon" aria-hidden="true">↗</span><span><strong>@featured.Brand @featured.Model</strong><small>@featured.EngineCc cc · @featured.Year · @featured.Price.ToString("N0") @Model.Business.Currency</small></span></a> }
+        @if (featured is not null) { <a asp-action="Motos" asp-route-modelId="@featured.ModeleMotoId"><span class="strip-icon" aria-hidden="true">↗</span><span><strong>@featured.Brand @featured.Model</strong><small>@featured.EngineCc cc · @featured.Year · @featured.Price.ToString("N2") @Model.Business.Currency</small></span></a> }
     </div>
 </div>

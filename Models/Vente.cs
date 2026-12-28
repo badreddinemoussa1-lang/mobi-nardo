@@ -1,10 +1,12 @@
 using System.ComponentModel.DataAnnotations;
+using Microsoft.AspNetCore.Mvc;
 
 namespace MotoMobiNardo.Models;
 
 public class Vente
 {
     public int Id { get; set; }
+    public Guid? SubmissionId { get; set; }
     public int MotorcycleId { get; set; }
     public int CustomerId { get; set; }
 
@@ -20,7 +22,8 @@ public class Vente
     public DateTime SoldAt { get; set; } = DateTime.Today;
 
     [Range(0d, 100000000d, ErrorMessage = "La remise doit être positive.")]
-    [Display(Name = "Remise (DH)")]
+    [ModelBinder(BinderType = typeof(MoneyBinder))]
+    [Display(Name = "Remise")]
     public decimal Discount { get; set; }
 
     public decimal UnitPrice { get; set; }

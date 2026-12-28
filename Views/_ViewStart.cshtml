@@ -1,3 +1,12 @@
-﻿@{
+﻿@inject IConfiguration Configuration
+@inject MotoMobiNardo.Data.MotoMobiDbContext Database
+@{
     Layout = "_Layout";
+    if (User.IsInRole(AccountRoles.Admin) || User.IsInRole(AccountRoles.Customer))
+    {
+        var business = await Database.BusinessProfiles.AsNoTracking().SingleOrDefaultAsync()
+            ?? Configuration.GetSection("BusinessProfile").Get<BusinessProfile>() ?? new BusinessProfile();
+        ViewData["Business"] = business;
+        ViewData["Currency"] = business.Currency;
+    }
 }

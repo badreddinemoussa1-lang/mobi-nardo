@@ -55,13 +55,13 @@ public sealed class LeadsController(MotoMobiDbContext database) : Controller
     }
 
     [HttpGet]
-    public async Task<IActionResult> Attach(int id)
+    public async Task<IActionResult> Attach(int id, int? clientId)
     {
         var inquiry = await database.CustomerInquiries.AsNoTracking().SingleOrDefaultAsync(i => i.Id == id && i.ClientId == null);
         if (inquiry is null) return NotFound();
 
         ViewBag.Customers = new SelectList(await OfflineCustomers().OrderBy(c => c.FullName)
-            .Select(c => new { c.Id, Label = c.FullName + " · " + c.Phone }).ToListAsync(), "Id", "Label");
+            .Select(c => new { c.Id, Label = c.FullName + " · " + c.Phone }).ToListAsync(), "Id", "Label", clientId);
         return View(inquiry);
     }
 

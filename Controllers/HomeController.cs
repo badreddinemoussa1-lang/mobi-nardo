@@ -93,9 +93,9 @@ public class HomeController(MotoMobiDbContext database, IConfiguration configura
         var today = DateTime.Today;
         var weekStart = today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
         var monthStart = new DateTime(today.Year, today.Month, 1);
+        var periodStart = weekStart < monthStart ? weekStart : monthStart;
         var periodSales = database.Sales.AsNoTracking()
-            .Where(s => !s.IsCancelled && s.SoldAt >= weekStart && s.SoldAt < today.AddDays(1))
-            .Select(s => new { s.SoldAt, s.UnitPrice, s.Quantity, s.Discount })
+            .Where(s => !s.IsCancelled && s.SoldAt >= periodStart && s.SoldAt < today.AddDays(1))
             .ToList();
         var model = new TableauDeBordAdmin
         {
@@ -105,9 +105,9 @@ public class HomeController(MotoMobiDbContext database, IConfiguration configura
             CustomerCount = database.Customers.Count(c => c.MergedIntoClientId == null),
             OpenInquiryCount = database.CustomerInquiries.Count(i => i.Status != CustomerInquiryStatuses.Converted && i.Status != CustomerInquiryStatuses.Closed),
             NewInquiryCount = database.CustomerInquiries.Count(i => i.Status == CustomerInquiryStatuses.New),
-            TodayRevenue = periodSales.Where(s => s.SoldAt >= today).Sum(s => Math.Max(0m, s.UnitPrice * s.Quantity - s.Discount)),
-            ThisWeekRevenue = periodSales.Sum(s => Math.Max(0m, s.UnitPrice * s.Quantity - s.Discount)),
-            ThisMonthRevenue = periodSales.Where(s => s.SoldAt >= monthStart).Sum(s => Math.Max(0m, s.UnitPrice * s.Quantity - s.Discount)),
+            TodayRevenue = periodSales.Where(s => s.SoldAt >= today).Sum(s => s.Total),
+            ThisWeekRevenue = periodSales.Where(s => s.SoldAt >= weekStart).Sum(s => s.Total),
+            ThisMonthRevenue = periodSales.Where(s => s.SoldAt >= monthStart).Sum(s => s.Total),
             InventoryRetailValue = motorcycles.Sum(m => m.Stock * m.Price),
             SelectedYear = selectedYear,
             SelectedBrand = selectedBrand,

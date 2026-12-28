@@ -27,12 +27,21 @@ public class SalesController(MotoMobiDbContext database, IConfiguration configur
     public IActionResult Create()
     {
         PopulateOptions();
-        return View(new Vente { SoldAt = DateTime.Today });
+        return View(new Vente { SoldAt = DateTime.Today, SubmissionId = Guid.NewGuid() });
     }
 
     [HttpPost, ValidateAntiForgeryToken]
-    public IActionResult Create([Bind("MotorcycleId,CustomerId,Channel,Quantity,SoldAt,Discount")] Vente sale)
+    public IActionResult Create([Bind("MotorcycleId,CustomerId,Channel,Quantity,SoldAt,Discount,SubmissionId")] Vente sale, string? quotedPrice)
     {
+        if (sale.SubmissionId is null || sale.SubmissionId == Guid.Empty)
+        {
+            ModelState.AddModelError("", "Rechargez le formulaire avant de confirmer la vente.");
+            ModelState.Remove(nameof(sale.SubmissionId));
+            sale.SubmissionId = Guid.NewGuid();
+        }
+        else if (ExistingSale(sale.SubmissionId) is { } previous)
+            return AlreadyRecorded(previous);
+
         if (!SalesChannels.Options.Contains(sale.Channel))
             ModelState.AddModelError(nameof(sale.Channel), "Choisissez un canal de vente valide.");
 
@@ -42,6 +51,8 @@ public class SalesController(MotoMobiDbContext database, IConfiguration configur
             ModelState.AddModelError("", "Choisissez une moto disponible et un client valides.");
         else
         {
+            if (quotedPrice != motorcycle.Price.ToString("F2", System.Globalization.CultureInfo.InvariantCulture))
+                ModelState.AddModelError("", "Vérifiez le prix actuel de la moto et confirmez à nouveau la vente.");
             if (sale.Quantity > motorcycle.Stock)
                 ModelState.AddModelError(nameof(sale.Quantity), $"Stock disponible : {motorcycle.Stock} unité(s).");
             if (sale.Discount > motorcycle.Price * sale.Quantity)
@@ -50,7 +61,7 @@ public class SalesController(MotoMobiDbContext database, IConfiguration configur
 
         if (!ModelState.IsValid || motorcycle is null || customer is null || !motorcycle.TrySell(sale.Quantity))
         {
-            PopulateOptions(sale.MotorcycleId, sale.CustomerId, sale.Channel);
+            PopulateOptions(sale.CustomerId, sale.Channel);
             return View(sale);
         }
 
@@ -61,13 +72,24 @@ public class SalesController(MotoMobiDbContext database, IConfiguration configur
         customer.Revision = Guid.NewGuid();
         database.Sales.Add(sale);
         try { database.SaveChanges(); }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateException error)
         {
+            if (ExistingSale(sale.SubmissionId) is { } recorded) return AlreadyRecorded(recorded);
+            if (error is not DbUpdateConcurrencyException) throw;
             ModelState.AddModelError("", "Le stock ou la fiche client a changé. Vérifiez la sélection et réessayez.");
-            PopulateOptions(sale.MotorcycleId, sale.CustomerId, sale.Channel);
+            PopulateOptions(sale.CustomerId, sale.Channel);
             return View(sale);
         }
         TempData["Success"] = $"La vente {sale.Reference} a été enregistrée.";
+        return RedirectToAction(nameof(Index));
+    }
+
+    private Vente? ExistingSale(Guid? submissionId) =>
+        database.Sales.AsNoTracking().SingleOrDefault(s => s.SubmissionId == submissionId);
+
+    private IActionResult AlreadyRecorded(Vente sale)
+    {
+        TempData["Success"] = $"La vente {sale.Reference} est déjà enregistrée.";
         return RedirectToAction(nameof(Index));
     }
 
@@ -95,6 +117,11 @@ public class SalesController(MotoMobiDbContext database, IConfiguration configur
             return RedirectToAction(nameof(Index));
         }
         var motorcycle = database.Motorcycles.Find(sale.MotorcycleId)!;
+        if (motorcycle.Stock + sale.Quantity > Moto.MaxStock)
+        {
+            TempData["Error"] = $"Le stock dépasserait {Moto.MaxStock} unités. Vérifiez le stock avant d’annuler la vente.";
+            return RedirectToAction(nameof(Index));
+        }
         sale.IsCancelled = true;
         sale.CancelledAt = DateTime.UtcNow;
         motorcycle.Stock += sale.Quantity;
@@ -122,12 +149,12 @@ public class SalesController(MotoMobiDbContext database, IConfiguration configur
         return sale is null ? null : new SaleInvoiceViewModel(sale, InvoiceSnapshot.Read(sale), isCustomer);
     }
 
-    private void PopulateOptions(int? motorcycleId = null, int? customerId = null, string? channel = null)
+    private void PopulateOptions(int? customerId = null, string? channel = null)
     {
         var motorcycles = database.Catalog.AsNoTracking().Where(m => !m.IsArchived && m.Stock > 0)
             .OrderBy(m => m.Modele!.Marque!.Name).ThenBy(m => m.Modele!.Name).ToList();
         var customers = database.Customers.AsNoTracking().Where(c => c.MergedIntoClientId == null).OrderBy(c => c.FullName).ToList();
-        ViewBag.Motorcycles = new SelectList(motorcycles.Select(m => new { m.Id, Label = $"{m.FullName} · {m.Price:N0} · stock {m.Stock}" }), "Id", "Label", motorcycleId);
+        ViewBag.Motorcycles = motorcycles;
         ViewBag.Customers = new SelectList(customers.Select(c => new { c.Id, Label = $"{c.FullName} · {c.Phone}" }), "Id", "Label", customerId);
         ViewBag.Channels = new SelectList(SalesChannels.Options, channel ?? SalesChannels.Showroom);
         ViewBag.HasMotorcycles = motorcycles.Count > 0;
